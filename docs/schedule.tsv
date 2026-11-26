@@ -1,0 +1,18 @@
+# Offsets: K+HH:MM = after kickoff, D-HH:MM = before the deadline. A leading ! also speaks the message out loud.
+# EVERY HH:MM FROM <time> UNTIL <time><TAB>message  repeats the message.
+K+00:00	Kickoff. Read the judging criteria FIRST, then the challenge. Start /intake together.
+K+01:30	! Intake must be DONE now. Start autopilot on every lane.
+K+11:00	! Skeleton check: does the demo script run end to end, even with fake inputs? If not, cut scope now.
+K+14:00	Sleep shift 1 starts. One sleeps 3-4h, the other keeps autopilot running and watches status. NEVER both asleep.
+K+18:00	Swap sleep shifts. Hand over in 5 minutes: what runs, what is stuck, what is next.
+D-12:00	Mentor round: show the demo to a sponsor engineer or mentor, ask 2 specific questions.
+D-08:00	Scope check: delete everything that is not a must-have.
+D-05:00	Last chance to start a nice-to-have. After this, no new features.
+D-04:00	! FREEZE. Only bug fixes. Record the backup demo video NOW.
+D-03:00	Pitch rehearsal 1, out loud, timed. One talks, the other drives the demo.
+D-02:00	Rehearsal 2 with a stranger who is like a judge. Run /judge.
+D-01:00	Rehearsal 3. Charge laptops. Phone hotspot ready. Demo data pre-filled.
+D-00:30	! SUBMIT NOW. Latest safe time.
+D-00:00	Deadline.
+EVERY 03:00 FROM K+03:00 UNTIL D-04:00	SYNC (15 min): scripts/status.sh, read docs/open-questions.md, merge-lanes, demo-check.
+EVERY 04:00 FROM K+02:00 UNTIL D-01:00	Eat, drink water, 10 minute walk. Tired people break demos.
