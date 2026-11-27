@@ -15,3 +15,8 @@ How to repeat:
 3. Serial monitor: "state empty long enough, camera open", then `object_flag x_m=.. y_m=.. box=..` or "nothing new".
 
 `room_node.ino` (the Wi-Fi + HTTP version that posts to the site) is not run yet. Velxio's Wi-Fi is virtual and may not reach your Mac; use a tunnel (`cloudflared tunnel --url http://localhost:8080`) or run `python3 board/board_sim.py http://localhost:8080` instead.
+
+## Door flow (new design: camera outside next to the door, a person shows the found item)
+`room_node_velxio.ino` is now the door camera. Tested in Velxio with the webcam: while the room is busy the button gives "REFUSED room busy";
+after the empty time the screen turns green "show the item READY"; the button (type `s` in the serial box) takes a photo: serial `photo taken, bytes=19200 avg_brightness=..`, screen "PHOTO SENT".
+Sending the photo to the kiosk (`POST /api/found`) is done by `board/board_sim.py` (run_door), not yet by the sketch. The room-camera version (frame difference) stays in `board_logic.py` + `room_node.ino` as the alternative.

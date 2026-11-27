@@ -117,3 +117,41 @@ def test_fixed_camera_scenes_find_the_item_7_of_9():
             union = (gx[2] - gx[0]) * (gx[3] - gx[1]) + bx[2] * bx[3] - inter
             ok += inter / union >= 0.5
     assert (ok, n) >= (7, 9)
+
+
+# ---- door flow: the camera sits outside next to the door, a person shows the found item ----
+def door(face=False, gate=600):
+    return B.DoorNode("K1.07", grab=lambda: frame(rect=(20, 16, 12, 12)), face_fn=lambda f: face, gate_s=gate)
+
+
+def test_door_camera_refuses_while_room_is_not_empty_long_enough():
+    d = door()
+    d.step(0, "occupied", "empty")
+    assert d.press(10)["type"] == "photo_refused"
+    d.step(20, "empty", "empty")
+    assert d.press(300)["type"] == "photo_refused"           # empty, but not for 10 minutes yet
+
+
+def test_door_camera_takes_photo_when_room_empty_long_enough_and_keeps_nothing():
+    d = door()
+    d.step(0, "empty", "empty")
+    ev = d.press(600)
+    assert ev["type"] == "photo_ready" and len(ev["frame"]) == W * H
+    assert not any(isinstance(v, (bytes, bytearray)) for v in vars(d).values())   # the board keeps no photo
+    assert d.press(620)["type"] == "photo_ready"             # next item, same empty room
+
+
+def test_door_camera_drops_photo_with_a_face_and_relocks_when_someone_returns():
+    d = door(face=True)
+    d.step(0, "empty", "empty")
+    assert d.press(600) == {"type": "photo_discarded", "reason": "face"}
+    d = door()
+    d.step(0, "empty", "empty")
+    d.step(700, "occupied", "empty")
+    assert d.press(710)["type"] == "photo_refused"
+
+
+def test_door_room_state_reports_camera_locked_or_open():
+    d = door()
+    assert d.step(0, "empty", "empty")["camera"] == "locked"
+    assert d.step(600, "empty", "empty")["camera"] == "open"

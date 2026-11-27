@@ -98,3 +98,36 @@ class BoardNode:
                                "y_m": round((y + bh / 2) / self.h * ROOM_D_M, 2)})
             # `frame` goes out of scope here: the full photo is never stored or sent
         return ev
+
+
+class DoorNode:
+    """Camera outside, next to the door. A person shows an item that was left in the room.
+    The camera works only while Wi-Fi + radar say the room behind the door is empty for gate_s seconds.
+    The board hands the photo to the caller and keeps nothing; a photo with a face is dropped."""
+
+    def __init__(self, room_id, grab, face_fn, gate_s=EMPTY_SECONDS):
+        self.room, self.grab, self.face, self.gate_s = room_id, grab, face_fn, gate_s
+        self.empty_since = None
+
+    def step(self, now_s, wifi, radar):
+        state, conf = vote(wifi, radar)
+        if state == "occupied":
+            self.empty_since = None
+        elif self.empty_since is None:
+            self.empty_since = now_s
+        mins = 0 if self.empty_since is None else int((now_s - self.empty_since) // 60)
+        return {"type": "room_state", "room_id": self.room, "state": state, "wifi_vote": wifi,
+                "radar_vote": radar, "confidence": conf, "empty_minutes": mins,
+                "camera": "open" if self._open(now_s) else "locked"}
+
+    def _open(self, now_s):
+        return self.empty_since is not None and now_s - self.empty_since >= self.gate_s
+
+    def press(self, now_s):
+        """The button next to the camera."""
+        if not self._open(now_s):
+            return {"type": "photo_refused", "reason": "room not empty long enough"}
+        frame = self.grab()
+        if self.face(frame):
+            return {"type": "photo_discarded", "reason": "face"}
+        return {"type": "photo_ready", "room_id": self.room, "frame": frame}

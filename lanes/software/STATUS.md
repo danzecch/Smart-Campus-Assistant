@@ -40,3 +40,5 @@
 - Naming is local by default: taught examples (kNN on yolov8s-cls features) -> ImageNet -> detector. Claude vision only if KIOSK_ALLOW_CLOUD=1 and a key are both set. Teach: `python3 teach.py photos/` (folders named by category).
 
 - Board logic (board/): board_logic.py portable reference (vote, 10 min gate, person drop, new-object box, crop only), board_sim.py posts it to the site, room_node.ino = C++ port for Velxio (NOT run yet, see board/VELXIO-STEPS.md). Real fixed-camera scenes: item found 7 of 9. Hand-held office photos do not work with the simple diff (needs a fixed camera). Board crops are named locally only when sure (0.5), otherwise "unknown". 122 tests.
+
+- Door flow (new design): board_logic.DoorNode (gate, button, face drop, keeps no photo), board_sim.run_door -> kiosk /api/found, Velxio door sketch tested with round screen + webcam (refuse, ready, photo). SPEC still says "room camera": team must update SPEC.md/demo script (I may not). Earlier "person scene leaves nothing" test was vacuous (no person scenes were iterated); fixed. 126 tests.

@@ -8,3 +8,4 @@ Format: [from lane -> to lane] what you need. Owner marks DONE.
 
 ## From software lane to hardware lane (board logic)
 - lanes/software/board/board_logic.py is the tested reference of what runs ON the board: Wi-Fi + radar vote, 10 min gate, person drop, new-object box, crop only leaves. Port it to the E84 or use room_node.ino (Velxio). Votes and person detector are simulated stubs. Needs: real vote inputs and the NPU person detector.
+- Hardware lane / SPEC owner: door camera design (camera outside next to the door, person shows found item, unlocks only when room empty) replaces the room camera. See lanes/software/board/VELXIO-STEPS.md.

@@ -35,7 +35,7 @@ def run_scene(url, s, room="K1.07"):
     """One empty room for 12 minutes, camera opens at minute 10. Returns the events sent."""
     base = cv2.imread(os.path.join(DATA, s["base"]))
     scene = cv2.imread(os.path.join(DATA, s["photo"]))
-    node = B.BoardNode(room, gray(base), W, H, grab=lambda: gray(scene), person_fn=lambda f: s["label"] == "person")
+    node = B.BoardNode(room, gray(base), W, H, grab=lambda: gray(scene), person_fn=lambda f: s["tag"].startswith("person"))
     sent = []
     for t in range(0, 721, 60):
         for e in node.step(t, "empty", "empty"):
@@ -51,6 +51,22 @@ def run_scene(url, s, room="K1.07"):
                 post(url + "/api/flag", {"flag": flag, "crop": "data:image/jpeg;base64," + base64.b64encode(jpg).decode()})
             sent.append((t, e["type"]))
     return sent
+
+
+def run_door(url, s, press_at, room="K1.07"):
+    """Camera next to the door. The room is empty from minute 0, a person presses the button at press_at seconds.
+    Returns photo_refused, photo_discarded or the kiosk answer status (stored / no_item)."""
+    scene = cv2.imread(os.path.join(DATA, s["photo"]))
+    node = B.DoorNode(room, grab=lambda: scene, face_fn=lambda f: s["tag"].startswith("person"))  # face stub: SIMULATED
+    for t in range(0, press_at, 60):
+        post(url + "/api/room_state", dict(node.step(t, "empty", "empty"), source="sim"))
+    post(url + "/api/room_state", dict(node.step(press_at, "empty", "empty"), source="sim"))
+    ev = node.press(press_at)
+    if ev["type"] != "photo_ready":
+        return ev["type"]
+    jpg = cv2.imencode(".jpg", ev["frame"])[1].tobytes()
+    r = post(url + "/api/found", {"image": "data:image/jpeg;base64," + base64.b64encode(jpg).decode(), "room": room})
+    return r["status"]
 
 
 if __name__ == "__main__":
