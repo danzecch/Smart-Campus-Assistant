@@ -1,0 +1,111 @@
+"""Kiosk server: one small stdlib HTTP server, no extra dependencies.
+
+  GET  /                 the kiosk page (kiosk.html)
+  GET  /api/items        all found items (not claimed)
+  GET  /api/search?q=..  "I lost something": ranked list for a description (&room=, &lost_on=)
+  GET  /crops/<id>.jpg   item crop
+  POST /api/found        {image: dataURL, category?, note?, room}  "I found something" (camera photo)
+  POST /api/claim        {object_id, name} -> {pickup_code}
+
+Run:  python3 kiosk_server.py [port]      then open http://localhost:8080
+"""
+import base64
+import datetime as dt
+import json
+import os
+import sys
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import cv2
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import finder as F  # noqa: E402
+import lostitems as L  # noqa: E402
+
+
+def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
+    cat = F.Catalog(root)
+    det = detector or L.OnnxDetector()
+    page = open(os.path.join(HERE, "kiosk.html"), "rb").read()
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype="application/json"):
+            if not isinstance(body, bytes):
+                body = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            u = urllib.parse.urlparse(self.path)
+            q = urllib.parse.parse_qs(u.query)
+            one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
+            if u.path == "/":
+                return self._send(200, page, "text/html; charset=utf-8")
+            if u.path == "/api/items":
+                items = [i for i in cat.items() if i.get("status") == "found"]
+                items.sort(key=lambda i: i.get("first_seen", ""), reverse=True)
+                return self._send(200, {"items": items})
+            if u.path == "/api/search":
+                res = F.search(cat.items(), one("q") or "", room=one("room"), lost_on=one("lost_on"))
+                return self._send(200, {"results": res})
+            if u.path.startswith("/crops/"):
+                name = os.path.basename(u.path)
+                p = os.path.join(root, "crops", name)
+                if name.endswith(".jpg") and os.path.isfile(p):
+                    return self._send(200, open(p, "rb").read(), "image/jpeg")
+            return self._send(404, {"error": "not found"})
+
+        def _body(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                return json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return None
+
+        def do_POST(self):
+            b = self._body()
+            if not isinstance(b, dict):
+                return self._send(400, {"error": "bad json"})
+            if self.path == "/api/found":
+                try:
+                    raw = base64.b64decode(b["image"].split(",", 1)[1])
+                    img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+                    assert img is not None
+                except Exception:
+                    return self._send(400, {"error": "bad image"})
+                ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                r = F.intake(img, det, cat, room_id=str(b.get("room") or "K1.03"), ts=ts,
+                             category=b.get("category") or None, note=str(b.get("note") or "")[:200])
+                code = {"stored": 200, "rejected_person": 422, "no_item": 422}[r["status"]]
+                return self._send(code, r)
+            if self.path == "/api/claim":
+                try:
+                    code = cat.claim(str(b.get("object_id")), str(b.get("name") or "")[:60])
+                except KeyError:
+                    return self._send(404, {"error": "unknown item"})
+                except ValueError:
+                    return self._send(409, {"error": "already claimed"})
+                return self._send(200, {"pickup_code": code})
+            return self._send(404, {"error": "not found"})
+
+    return ThreadingHTTPServer((host, port), H)
+
+
+if __name__ == "__main__":
+    import seed
+    root = os.path.join(HERE, "kiosk_data")
+    seed.seed(root)
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+    srv = make_server(root, port)
+    print(f"kiosk on http://localhost:{port}  (data in {root})")
+    srv.serve_forever()

@@ -1,0 +1,33 @@
+"""Real-browser check of the kiosk (Playwright + system Chrome). Run: python3 check_kiosk.py"""
+import json, os, sys, tempfile, threading
+from playwright.sync_api import sync_playwright
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "tests"))
+import cv2, kiosk_server as K, seed
+from test_finder import M, kiosk_photo
+
+root = tempfile.mkdtemp(); seed.seed(root)
+srv = K.make_server(root, 0); threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{srv.server_address[1]}/"
+s = next(x for x in M["scenes"] if x["tag"] == "umbrella_1"); cv2.imwrite(os.path.join(root, "up.jpg"), kiosk_photo(s))
+ok = []
+def chk(name, cond): ok.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name)
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); pg = b.new_page(viewport={"width": 1100, "height": 900})
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept("Anna"))
+    pg.goto(url); pg.fill("#q", "bottle"); pg.click("#go"); pg.wait_for_selector(".it")
+    chk("search lists items, bottle first", pg.inner_text(".it b").strip() == "bottle")
+    chk("shows why it matched", "it is a bottle" in pg.inner_text("#res"))
+    pg.fill("#q", "blaue Flasche"); pg.click("#go"); pg.wait_for_timeout(300)
+    chk("German query works", "bottle" in pg.inner_text("#res"))
+    pg.screenshot(path="/tmp/kiosk_lost.png")
+    pg.click("#res .claim"); pg.wait_for_selector(".code")
+    chk("claim shows 6 digit code", len(pg.inner_text(".code").strip()) == 6)
+    pg.click("#tf"); pg.set_input_files("#file", os.path.join(root, "up.jpg")); pg.wait_for_selector("#save:not(.hide)")
+    pg.click("#fcat button:text('umbrella')"); pg.fill("#note", "red handle"); pg.click("#save"); pg.wait_for_selector("#fmsg .ok")
+    chk("found item saved", "Saved" in pg.inner_text("#fmsg"))
+    pg.screenshot(path="/tmp/kiosk_found.png")
+    pg.click("#tl"); pg.fill("#q", "umbrella red handle"); pg.click("#go"); pg.wait_for_selector(".it")
+    chk("new item findable by its note", "red handle" in pg.inner_text("#res"))
+    chk("no page errors", not errs)
+    b.close()
+print(f"{sum(ok)} of {len(ok)} checks pass"); sys.exit(0 if all(ok) else 1)

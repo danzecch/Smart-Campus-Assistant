@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lost and found kiosk</title>
+<style>
+:root{--bg:#0f1419;--card:#1a2129;--line:#2a343f;--tx:#e8edf2;--mu:#8fa0b0;--ac:#3ddc97;--wa:#ffb454}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.35 system-ui,sans-serif}
+header{display:flex;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);align-items:center}
+header b{font-size:20px;margin-right:auto}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+button{cursor:pointer}button.pri{background:var(--ac);color:#06210f;border-color:var(--ac);font-weight:700}
+button.on{outline:2px solid var(--ac)}main{max-width:980px;margin:0 auto;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.chip{padding:10px 14px}
+h2{margin:6px 0 10px}.mu{color:var(--mu);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:14px}
+.it{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.it img{width:100%;height:150px;object-fit:cover;background:#000;display:block}.it div{padding:10px 12px}
+.sc{float:right;color:var(--ac);font-weight:700}.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;border:1px solid #fff4}
+video,canvas.snap{width:100%;max-width:640px;border-radius:14px;background:#000;display:block}
+.hide{display:none}.warn{color:var(--wa)}.ok{color:var(--ac)}input[type=text],textarea{width:100%}
+.code{font-size:44px;letter-spacing:8px;color:var(--ac);font-weight:800}
+</style></head><body>
+<header><b>Lost and found</b>
+<button id="tl" class="pri">I lost something</button><button id="tf">I found something</button></header>
+<main>
+<section id="lost">
+ <h2>I lost something</h2>
+ <p class="mu">Describe it in your own words (English, Deutsch, Italiano). Example: "black bag", "blaue Flasche", "zaino nero".</p>
+ <input type="text" id="q" placeholder="What did you lose?" autocomplete="off">
+ <div class="row" id="lcat"></div><div class="row" id="lcol"></div>
+ <div class="row"><label class="mu">Room <select id="lroom"><option value="">any</option></select></label>
+ <label class="mu">Lost on <input type="date" id="ldate"></label><button class="pri" id="go">Search</button></div>
+ <div id="msg" class="mu"></div><div class="grid" id="res"></div>
+</section>
+<section id="found" class="hide">
+ <h2>I found something</h2>
+ <p class="mu">Put the item on the table in front of the camera. Please keep people out of the picture. The photo is never saved, only a small picture of the item.</p>
+ <video id="vid" autoplay playsinline muted></video><canvas id="snap" class="snap hide"></canvas>
+ <div class="row"><button class="pri" id="shot">Take photo</button><button id="retake" class="hide">Retake</button>
+ <label class="mu hide" id="fl">or choose a file <input type="file" id="file" accept="image/*" capture="environment"></label></div>
+ <div class="row" id="fcat"></div>
+ <textarea id="note" rows="2" placeholder="Anything special? (sticker, name, brand)"></textarea>
+ <div class="row"><label class="mu">Found in room <select id="froom"></select></label><button class="pri hide" id="save">Save found item</button></div>
+ <div id="fmsg"></div>
+</section>
+</main>
+<script>
+const CATS=["bag","bottle","laptop","cup","phone","book","umbrella","jacket"],COLS=["black","white","grey","red","orange","yellow","green","blue","purple","pink","brown"],
+ROOMS=["K1.03","K1.07","K2.11"],HEX={black:"#111",white:"#eee",grey:"#888",red:"#d33",orange:"#f80",yellow:"#fd2",green:"#3a4",blue:"#38d",purple:"#85c",pink:"#f8a",brown:"#852"};
+const $=id=>document.getElementById(id);let lcat=null,lcol=null,fcat=null,shot=null,stream=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function chips(box,arr,get,set){box.innerHTML="";arr.forEach(v=>{const b=document.createElement("button");b.className="chip";b.textContent=v;
+ b.onclick=()=>{set(get()===v?null:v);[...box.children].forEach(c=>c.classList.toggle("on",c.textContent===get()))};box.appendChild(b)})}
+chips($("lcat"),CATS,()=>lcat,v=>lcat=v);chips($("lcol"),COLS,()=>lcol,v=>lcol=v);chips($("fcat"),CATS,()=>fcat,v=>fcat=v);
+ROOMS.forEach(r=>{$("lroom").add(new Option(r,r));$("froom").add(new Option(r,r))});
+function show(w){$("lost").classList.toggle("hide",w!=="lost");$("found").classList.toggle("hide",w!=="found");
+ $("tl").classList.toggle("pri",w==="lost");$("tf").classList.toggle("pri",w==="found");if(w==="found")cam();else stop()}
+$("tl").onclick=()=>show("lost");$("tf").onclick=()=>show("found");
+function card(r){const i=r.item;return `<div class="it"><img src="/${esc(i.crop_path)}" alt=""><div>${r.score?`<span class="sc">${Math.round(r.score*100)}%</span>`:""}
+ <b>${esc(i.label)}</b><br><span class="sw" style="background:${HEX[i.color]||"#888"}"></span>${esc(i.color||"")} · ${esc(i.room_id)}
+ <div class="mu">${esc((i.first_seen||"").replace("T"," ").slice(0,16))}</div>${i.note?`<div class="mu">${esc(i.note)}</div>`:""}
+ ${r.why?`<div class="mu">${esc(r.why.join(", "))}</div>`:""}<button data-id="${esc(i.object_id)}" class="pri claim">This is mine</button></div></div>`}
+async function search(){const text=[lcol,lcat,$("q").value].filter(Boolean).join(" ");const p=new URLSearchParams({q:text});
+ if($("lroom").value)p.set("room",$("lroom").value);if($("ldate").value)p.set("lost_on",$("ldate").value);
+ if(!text.trim()){$("msg").textContent="Tell us a little about it first.";return}
+ const d=await (await fetch("/api/search?"+p)).json();$("msg").textContent=d.results.length?d.results.length+" similar items, best match first":"Nothing similar yet. Check again later, new items arrive all day.";
+ $("res").innerHTML=d.results.map(card).join("")}
+$("go").onclick=search;$("q").onkeydown=e=>{if(e.key==="Enter")search()};
+$("res").onclick=async e=>{const b=e.target.closest(".claim");if(!b)return;const name=prompt("Your name for the pick-up desk:");if(!name)return;
+ const r=await fetch("/api/claim",{method:"POST",body:JSON.stringify({object_id:b.dataset.id,name})});const d=await r.json();
+ b.parentElement.innerHTML=r.ok?`<span class="mu">Show this code at the desk</span><div class="code">${esc(d.pickup_code)}</div>`:`<span class="warn">${esc(d.error)}</span>`}
+async function cam(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});$("vid").srcObject=stream}catch(e){$("fl").classList.remove("hide");$("shot").classList.add("hide")}}
+function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function frozen(c){shot=c.toDataURL("image/jpeg",0.9);$("vid").classList.add("hide");$("snap").classList.remove("hide");$("retake").classList.remove("hide");$("save").classList.remove("hide")}
+$("shot").onclick=()=>{const v=$("vid"),c=$("snap");c.width=v.videoWidth||640;c.height=v.videoHeight||480;c.getContext("2d").drawImage(v,0,0,c.width,c.height);frozen(c)};
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=$("snap"),k=Math.min(1,960/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);frozen(c)};im.src=URL.createObjectURL(f)};
+$("retake").onclick=()=>{shot=null;$("vid").classList.remove("hide");$("snap").classList.add("hide");$("retake").classList.add("hide");$("save").classList.add("hide");$("fmsg").textContent=""};
+$("save").onclick=async()=>{$("fmsg").textContent="Saving...";const r=await fetch("/api/found",{method:"POST",body:JSON.stringify({image:shot,category:fcat,note:$("note").value,room:$("froom").value})});const d=await r.json();
+ $("note").value="";$("retake").click();
+ if(r.ok){$("fmsg").innerHTML=`<span class="ok">Saved. Thank you! Please hand the item in at the desk.</span><div class="grid">${card({item:d.item})}</div>`.replace(/<button[^>]*claim[^>]*>This is mine<\/button>/,"")}
+ else $("fmsg").innerHTML=`<span class="warn">${d.status==="rejected_person"?"A person is in the picture, so nothing was saved. Please photograph only the item.":"We could not see an item. Put it on the table and try again."}</span>`}
+</script></body></html>

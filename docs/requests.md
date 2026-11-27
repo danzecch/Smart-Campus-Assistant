@@ -4,3 +4,4 @@ Format: [from lane -> to lane] what you need. Owner marks DONE.
 [from software -> hardware] software needs room_state JSON (state, empty_minutes) to open the camera: lostitems.camera_allowed(room_state). Please publish it in lanes/hardware/HANDOFF.md.
 [from demo -> hardware] demo reads room_state constants from lanes/demo/build_site.py (ROOMS). Replace them with your real room_state files when they exist.
 [from demo -> software] demo uses lanes/software/demo_output copied to lanes/demo/data. Re-copy after software changes.
+- [software -> demo] The kiosk (screen + camera) idea: lost and found already has its own page `lanes/software/kiosk.html`. For one device, lane demo could add the booking form and a live week view of booked hours in site.html and show both on one screen (tabs) or iframe kiosk.html. Needs no change from software. Status: open.

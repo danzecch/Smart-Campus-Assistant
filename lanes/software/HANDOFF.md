@@ -14,3 +14,6 @@
 - Labels beyond the ones in the contract table: the code also emits `cup`, `phone`, `book`, `umbrella` (see docs/requests.md).
 ## Next for the demo lane
 Read `demo_output/object_flag.jsonl`, show `crop_path` images, place pins at `x_m`, `y_m`.
+
+## Kiosk API (for lane demo)
+`python3 lanes/software/kiosk_server.py [port]`: GET /api/items, GET /api/search?q=black+bag&room=K1.07&lost_on=2026-11-27, POST /api/found {image dataURL, category?, note?, room}, POST /api/claim {object_id, name}. Page: kiosk.html (self contained, can be iframed). Catalog files: kiosk_data/items.jsonl + crops/.
