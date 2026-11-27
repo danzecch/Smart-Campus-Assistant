@@ -146,7 +146,7 @@ def search(items: list[dict], text: str, room: str | None = None, lost_on: str |
                 score += 0.2
                 why.append(f"{lab} is close to what you described")
             elif lab == "unknown":
-                score += 0.15
+                score += 0.25
                 why.append("the camera could not name it")
         if q.colors and col:
             if col in q.colors:
@@ -199,6 +199,14 @@ class Catalog:
     def add(self, rec: dict) -> dict:
         rec = dict(rec)
         rec.setdefault("status", "found")
+        self._write(rec)
+        return rec
+
+    def relabel(self, object_id: str, label: str) -> dict:
+        rows = self._rows()
+        if object_id not in rows:
+            raise KeyError(object_id)
+        rec = dict(rows[object_id], label=label, label_by="person")
         self._write(rec)
         return rec
 

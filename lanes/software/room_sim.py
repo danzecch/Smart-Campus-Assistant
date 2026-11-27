@@ -18,6 +18,8 @@ import tempfile
 import time
 import urllib.request
 
+import hashlib
+
 import cv2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,15 +41,26 @@ def _post(url, obj):
     return json.loads(urllib.request.urlopen(req).read())
 
 
-def run(url: str, until_minute: int = 12, person_returns_at: int | None = None, speed: float = 0.0,
-        detector=None) -> list[dict]:
-    det = detector or L.OnnxDetector()
+def stable_id(sc, flag) -> str:
+    """Same item in the same place gets the same id on every run, so a second run does not duplicate it."""
+    box = next(c.box for c in sc.cands if c.object_id == flag["object_id"])
+    return "obj-" + hashlib.md5(f"{sc.room_id}{[round(v / 20) for v in box]}".encode()).hexdigest()[:6]
+
+
+def make_scanners(det):
     out = tempfile.mkdtemp()
-    scanners = []
+    res = []
     for view, photo in CAMERAS:
         sc = L.ItemScanner(ROOM, _img(f"{view}_empty"), det, os.path.join(out, view), align=True,
                            min_frac=0.0006, small_unknown=True, ignore_zones=CEILING)
-        scanners.append((sc, _img(photo)))
+        res.append((sc, _img(photo)))
+    return res
+
+
+def run(url: str, until_minute: int = 12, person_returns_at: int | None = None, speed: float = 0.0,
+        detector=None) -> list[dict]:
+    det = detector or L.OnnxDetector()
+    scanners = make_scanners(det)
     log, t0 = [], dt.datetime(2026, 11, 28, 9, 0, tzinfo=dt.timezone.utc)
     for m in range(-3, until_minute + 1):
         if person_returns_at is not None and m >= person_returns_at:
@@ -67,6 +80,7 @@ def run(url: str, until_minute: int = 12, person_returns_at: int | None = None, 
                 log.append({"event": "scan", "minute": m, "status": res["status"]})
                 for f in res["flags"]:
                     crop = open(os.path.join(sc.out_dir, f["crop_path"]), "rb").read()
+                    f = dict(f, object_id=stable_id(sc, f))
                     _post(url + "/api/flag", {"flag": dict(f, source="sim"),
                                               "crop": "data:image/jpeg;base64," + base64.b64encode(crop).decode()})
                     log.append({"event": "flag", "minute": m, "label": f["label"]})

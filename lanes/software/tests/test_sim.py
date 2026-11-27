@@ -59,3 +59,10 @@ def test_flag_endpoint_rejects_garbage(base):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(req)
     assert e.value.code == 400
+
+
+def test_second_run_does_not_duplicate_items(base):
+    R.run(base)
+    n = len(get(base + "/api/items")["items"])
+    R.run(base)
+    assert len(get(base + "/api/items")["items"]) == n

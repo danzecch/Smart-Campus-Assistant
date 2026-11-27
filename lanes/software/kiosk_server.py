@@ -108,6 +108,13 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 rec = cat.add(dict(f, crop_path=rel, photo_deleted=True, color=F.dominant_color(crop),
                                    note="", via="room_camera"))
                 return self._send(200, {"item": rec})
+            if self.path == "/api/label":  # a person names an item the camera could not name
+                if b.get("label") not in list(L.ITEM_LABELS.values()) + ["jacket"]:
+                    return self._send(400, {"error": "bad label"})
+                try:
+                    return self._send(200, {"item": cat.relabel(str(b.get("object_id")), b["label"])})
+                except KeyError:
+                    return self._send(404, {"error": "unknown item"})
             if self.path == "/api/claim":
                 try:
                     code = cat.claim(str(b.get("object_id")), str(b.get("name") or "")[:60])
@@ -122,9 +129,11 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
 
 
 if __name__ == "__main__":
-    import seed
     root = os.path.join(HERE, "kiosk_data")
-    seed.seed(root)
+    if "--seed" in sys.argv:  # optional: start with the office items already found
+        sys.argv.remove("--seed")
+        import seed
+        seed.seed(root)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
     srv = make_server(root, port)
     print(f"kiosk on http://localhost:{port}  (data in {root})")

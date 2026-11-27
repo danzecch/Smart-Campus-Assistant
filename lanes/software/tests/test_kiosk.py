@@ -52,17 +52,28 @@ def test_page_is_served(base):
     assert st == 200 and "text/html" in ct and b"I lost something" in body
 
 
-def test_seeded_catalog_has_items_with_colours(base):
+def test_seeded_catalog_is_only_the_office_photos(base):
     _, _, body = get(base + "/api/items")
     items = json.loads(body)["items"]
-    assert len(items) >= 6 and all(i["color"] and i["status"] == "found" for i in items)
+    assert len(items) >= 2 and all(i["color"] and i["status"] == "found" and i["via"] == "room_camera" for i in items)
+    assert not any(i["object_id"].startswith("fnd-seed") for i in items)
+
+
+def test_search_umbrella_finds_the_unnamed_umbrella(base):
+    res = json.loads(get(base + "/api/search?q=umbrella")[2])["results"]
+    assert res, "an item the camera could not name must still be listed"
+    top = res[0]["item"]
+    assert top["label"] == "unknown"
+    st, r = post(base + "/api/label", {"object_id": top["object_id"], "label": "umbrella"})
+    assert st == 200
+    res = json.loads(get(base + "/api/search?q=purple+umbrella")[2])["results"]
+    assert res[0]["item"]["object_id"] == top["object_id"] and res[0]["score"] >= 0.55
+    assert post(base + "/api/label", {"object_id": top["object_id"], "label": "spaceship"})[0] == 400
 
 
 def test_search_by_description(base):
-    _, _, body = get(base + "/api/search?q=" + urllib.request.quote("bottle"))
-    res = json.loads(body)["results"]
-    assert res and all(r["item"]["label"] in ("bottle", "unknown", "cup") for r in res)
-    assert res[0]["item"]["label"] == "bottle"
+    res = json.loads(get(base + "/api/search?q=black+cup")[2])["results"]
+    assert res and res[0]["item"]["label"] == "cup"
 
 
 def test_crop_image_is_served(base):
@@ -73,7 +84,7 @@ def test_crop_image_is_served(base):
 
 
 def test_found_flow_then_search_then_claim(base):
-    s = next(s for s in M["scenes"] if s["tag"] == "bottle_1")
+    s = next(s for s in M["scenes"] if s["tag"] == "bottle_1")  # the intake path is tested with test photos
     st, r = post(base + "/api/found", {"image": data_url(kiosk_photo(s)), "category": "bottle",
                                        "note": "has a sticker", "room": "K2.11"})
     assert st == 200 and r["status"] == "stored"

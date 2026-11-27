@@ -22,3 +22,4 @@
 - `room_sim.py` replays the office photos through the real camera gate (locked until the room is empty 10 min), POSTs room_state and object_flag + crop to the kiosk. The site shows a live strip (room state, camera locked/open) and the found items, refreshing every 2 s. Tests: tests/test_sim.py (5), `check_sim.py` (6 browser checks). 85 tests total.
 - run: terminal 1 `python3 lanes/software/kiosk_server.py`, terminal 2 `python3 lanes/software/room_sim.py --speed 1.5`, open http://localhost:8080. Room state is simulated (`source: sim`); hardware lane replaces it by POSTing the same JSON to /api/room_state.
 - known: the stray pen in view A also shows up as an "unknown" item.
+- Kiosk starts EMPTY (no COCO items). Fill it with room_sim.py or start with --seed (office items). Items the camera can not name (umbrella) are listed for any label search and can be named on the card (POST /api/label). Stable ids: running the sim twice does not duplicate. 87 tests.

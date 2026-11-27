@@ -59,13 +59,15 @@ $("tl").onclick=()=>show("lost");$("tf").onclick=()=>show("found");
 function card(r){const i=r.item;return `<div class="it"><img src="/${esc(i.crop_path)}" alt=""><div>${r.score?`<span class="sc">${Math.round(r.score*100)}%</span>`:""}
  <b>${esc(i.label)}</b><br><span class="sw" style="background:${HEX[i.color]||"#888"}"></span>${esc(i.color||"")} · ${esc(i.room_id)}
  <div class="mu">${esc((i.first_seen||"").replace("T"," ").slice(0,16))}</div>${i.note?`<div class="mu">${esc(i.note)}</div>`:""}
- ${r.why?`<div class="mu">${esc(r.why.join(", "))}</div>`:""}<button data-id="${esc(i.object_id)}" class="pri claim">This is mine</button></div></div>`}
+ ${r.why?`<div class="mu">${esc(r.why.join(", "))}</div>`:""}${i.label==="unknown"?`<select class="nameit" data-id="${esc(i.object_id)}"><option value="">Name it...</option>${CATS.map(c=>`<option>${c}</option>`).join("")}</select> `:""}<button data-id="${esc(i.object_id)}" class="pri claim">This is mine</button></div></div>`}
 async function search(){const text=[lcol,lcat,$("q").value].filter(Boolean).join(" ");const p=new URLSearchParams({q:text});
  if($("lroom").value)p.set("room",$("lroom").value);if($("ldate").value)p.set("lost_on",$("ldate").value);
  if(!text.trim()){$("msg").textContent="Tell us a little about it first.";return}
  const d=await (await fetch("/api/search?"+p)).json();$("msg").textContent=d.results.length?d.results.length+" similar items, best match first":"Nothing similar yet. Check again later, new items arrive all day.";
  $("res").innerHTML=d.results.map(card).join("")}
 $("go").onclick=search;$("q").onkeydown=e=>{if(e.key==="Enter")search()};
+document.addEventListener("change",async e=>{const s=e.target.closest(".nameit");if(!s||!s.value)return;
+ await fetch("/api/label",{method:"POST",body:JSON.stringify({object_id:s.dataset.id,label:s.value})});poll();if($("q").value||lcat||lcol)search()});
 $("res").onclick=async e=>{const b=e.target.closest(".claim");if(!b)return;const name=prompt("Your name for the pick-up desk:");if(!name)return;
  const r=await fetch("/api/claim",{method:"POST",body:JSON.stringify({object_id:b.dataset.id,name})});const d=await r.json();
  b.parentElement.innerHTML=r.ok?`<span class="mu">Show this code at the desk</span><div class="code">${esc(d.pickup_code)}</div>`:`<span class="warn">${esc(d.error)}</span>`}

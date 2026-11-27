@@ -1,39 +1,30 @@
-"""Fill a kiosk catalog with real item photos (COCO128 crops) so the demo has something to search."""
-import json
+"""Optional start data for the kiosk: the items found in the office photos (same pipeline as room_sim)."""
+import base64
 import os
 import sys
-
-import cv2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import finder as F  # noqa: E402
 import lostitems as L  # noqa: E402
-
-DATA = os.path.join(HERE, "testdata")
-ROOMS = ["K1.03", "K1.07", "K2.11", "K1.03", "K2.11", "K1.07", "K1.03", "K2.11"]
+import room_sim as R  # noqa: E402
 
 
 def seed(root: str, detector=None):
     cat = F.Catalog(root)
     if cat.items():
         return cat
-    man = json.load(open(os.path.join(DATA, "manifest.json")))
-    for n, s in enumerate(man["scenes"]):
-        if s["label"] not in L.ITEM_LABELS.values():
-            continue
-        img = cv2.imread(os.path.join(DATA, s["photo"]))  # empty room + pasted item at box
-        x1, y1, x2, y2 = s["box"]
-        h, w = img.shape[:2]
-        crop = img[max(0, y1 - 8):min(h, y2 + 8), max(0, x1 - 8):min(w, x2 + 8)]
-        oid = "fnd-seed%02d" % n
-        rel = f"crops/{oid}.jpg"
-        cv2.imwrite(os.path.join(root, rel), crop)
-        day = 27 if n % 2 == 0 else 28
-        cat.add({"object_id": oid, "room_id": ROOMS[n % len(ROOMS)], "label": s["label"],
-                 "x_m": 0.0, "y_m": 0.0, "first_seen": f"2026-11-{day}T{8 + n:02d}:{10 * n % 60:02d}:00Z",
-                 "crop_path": rel, "photo_deleted": True, "color": F.dominant_color(crop),
-                 "note": "", "via": "kiosk", "source": "sim"})
+    det = detector or L.OnnxDetector()
+    for sc, photo in R.make_scanners(det):
+        sc.scan(photo.copy(), "2026-11-28T09:10:00Z", 10)
+        for f in sc.scan(photo.copy(), "2026-11-28T09:11:00Z", 10)["flags"]:
+            f = dict(f, object_id=R.stable_id(sc, f), source="sim")
+            rel = f"crops/{f['object_id']}.jpg"
+            raw = open(os.path.join(sc.out_dir, f["crop_path"]), "rb").read()
+            open(os.path.join(root, rel), "wb").write(raw)
+            import cv2, numpy as np
+            crop = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+            cat.add(dict(f, crop_path=rel, color=F.dominant_color(crop), note="", via="room_camera"))
     return cat
 
 
