@@ -73,6 +73,7 @@ def post(url, obj):
 
 def test_server_names_unknown_flags_automatically(fake_api, tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "KEY")
+    monkeypatch.setenv("KIOSK_ALLOW_CLOUD", "1")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", fake_api)
     srv = K.make_server(str(tmp_path), port=0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -152,3 +153,9 @@ def test_imagenet_namer_knows_sunglasses_and_stays_quiet_otherwise():
     from imagenet_namer import ImageNetNamer
     n = ImageNetNamer()
     assert n.name(np.full((300, 300, 3), 180, np.uint8))[0] is None       # a blank wall is nothing
+
+
+def test_key_alone_never_sends_anything_out(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "KEY")
+    monkeypatch.delenv("KIOSK_ALLOW_CLOUD", raising=False)
+    assert K.cloud_key() is None
