@@ -23,3 +23,8 @@
 - run: terminal 1 `python3 lanes/software/kiosk_server.py`, terminal 2 `python3 lanes/software/room_sim.py --speed 1.5`, open http://localhost:8080. Room state is simulated (`source: sim`); hardware lane replaces it by POSTing the same JSON to /api/room_state.
 - known: the stray pen in view A also shows up as an "unknown" item.
 - Kiosk starts EMPTY (no COCO items). Fill it with room_sim.py or start with --seed (office items). Items the camera can not name (umbrella) are listed for any label search and can be named on the card (POST /api/label). Stable ids: running the sim twice does not duplicate. 87 tests.
+
+## Automatic naming (Fri 22:55)
+- Tested on the office crops: YOLOv8n, ImageNet classifier (yolov8s/x-cls) and open-vocabulary YOLOE all fail on the folded umbrella lying on paper (pen / letter opener). Bottle: YOLOE says cup 0.70, ImageNet says milk can.
+- Added `namer.py`: optional vision model naming (Claude API, claude-haiku-5-5), only for items the detector left "unknown", only the item crop is sent. Active when `ANTHROPIC_API_KEY` is set when starting kiosk_server.py; otherwise manual "Name it". Costs a fraction of a cent per item. NOT tested against the real API (no key here), only against a local fake: tests/test_namer.py. 95 tests pass.
+- New labels in the kiosk: pen, keys, wallet, glasses (additive to the SPEC list).

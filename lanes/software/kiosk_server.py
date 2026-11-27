@@ -23,6 +23,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import finder as F  # noqa: E402
+import namer  # noqa: E402
 import lostitems as L  # noqa: E402
 
 
@@ -31,6 +32,17 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
     det = detector or L.OnnxDetector()
     rooms = {}  # latest simulated or real room_state per room
     page = open(os.path.join(HERE, "kiosk.html"), "rb").read()
+
+    def auto_name(rec: dict, jpeg: bytes) -> dict:
+        """Unknown item + API key set -> ask a vision model. The kiosk works without it."""
+        key = os.environ.get("ANTHROPIC_API_KEY")
+        if rec.get("label") == "unknown" and key:
+            lab = namer.name_crop(jpeg, key, base_url=os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com"))
+            if lab:
+                rec = cat.relabel(rec["object_id"], lab)
+                rec["label_by"] = "claude"
+                cat._write(rec)
+        return rec
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -89,6 +101,9 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 r = F.intake(img, det, cat, room_id=str(b.get("room") or "K1.03"), ts=ts,
                              category=b.get("category") or None, note=str(b.get("note") or "")[:200])
+                if r["status"] == "stored":
+                    p = os.path.join(root, r["item"]["crop_path"])
+                    r["item"] = auto_name(r["item"], open(p, "rb").read())
                 code = {"stored": 200, "rejected_person": 422, "no_item": 422}[r["status"]]
                 return self._send(code, r)
             if self.path == "/api/room_state":  # room_state contract + camera: locked|open
@@ -107,9 +122,9 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 crop = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
                 rec = cat.add(dict(f, crop_path=rel, photo_deleted=True, color=F.dominant_color(crop),
                                    note="", via="room_camera"))
-                return self._send(200, {"item": rec})
+                return self._send(200, {"item": auto_name(rec, raw)})
             if self.path == "/api/label":  # a person names an item the camera could not name
-                if b.get("label") not in list(L.ITEM_LABELS.values()) + ["jacket"]:
+                if b.get("label") not in namer.LABELS:
                     return self._send(400, {"error": "bad label"})
                 try:
                     return self._send(200, {"item": cat.relabel(str(b.get("object_id")), b["label"])})

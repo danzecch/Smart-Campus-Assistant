@@ -1,0 +1,98 @@
+"""Auto-naming of items the small detector can not name, with a vision model (Claude API). The API is faked locally."""
+import base64
+import json
+import os
+import sys
+import threading
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import cv2
+import numpy as np
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import kiosk_server as K  # noqa: E402
+import namer  # noqa: E402
+
+ANSWER = {"text": "umbrella"}
+SEEN = []
+
+
+class Fake(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        SEEN.append((self.headers.get("x-api-key"), body))
+        out = json.dumps({"content": [{"type": "text", "text": ANSWER["text"]}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+
+@pytest.fixture()
+def fake_api():
+    srv = HTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    SEEN.clear()
+    ANSWER["text"] = "umbrella"
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+def jpeg():
+    return cv2.imencode(".jpg", np.full((60, 60, 3), 120, np.uint8))[1].tobytes()
+
+
+def test_namer_sends_the_crop_and_returns_a_known_label(fake_api):
+    assert namer.name_crop(jpeg(), "KEY", base_url=fake_api) == "umbrella"
+    key, body = SEEN[0]
+    assert key == "KEY"
+    img = body["messages"][0]["content"][0]
+    assert img["type"] == "image" and base64.b64decode(img["source"]["data"])[:2] == b"\xff\xd8"
+
+
+@pytest.mark.parametrize("answer,label", [("Umbrella.", "umbrella"), ("a pen", "pen"), ("other", None), ("spaceship", None)])
+def test_namer_cleans_the_answer(fake_api, answer, label):
+    ANSWER["text"] = answer
+    assert namer.name_crop(jpeg(), "KEY", base_url=fake_api) == label
+
+
+def test_namer_survives_api_failure():
+    assert namer.name_crop(jpeg(), "KEY", base_url="http://127.0.0.1:9") is None
+
+
+def post(url, obj):
+    req = urllib.request.Request(url, json.dumps(obj).encode(), {"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req).read())
+
+
+def test_server_names_unknown_flags_automatically(fake_api, tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "KEY")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", fake_api)
+    srv = K.make_server(str(tmp_path), port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    flag = {"object_id": "obj-t1", "room_id": "K1.07", "label": "unknown", "x_m": 0, "y_m": 0,
+            "first_seen": "2026-11-28T09:10:00Z", "crop_path": "x", "photo_deleted": True}
+    r = post(base + "/api/flag", {"flag": flag, "crop": "data:image/jpeg;base64," + base64.b64encode(jpeg()).decode()})
+    assert r["item"]["label"] == "umbrella" and r["item"]["label_by"] == "claude"
+    res = json.loads(urllib.request.urlopen(base + "/api/search?q=umbrella").read())["results"]
+    assert res[0]["item"]["object_id"] == "obj-t1" and res[0]["score"] >= 0.5
+    srv.shutdown()
+
+
+def test_server_without_key_leaves_unknown(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    srv = K.make_server(str(tmp_path), port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    flag = {"object_id": "obj-t2", "room_id": "K1.07", "label": "unknown", "x_m": 0, "y_m": 0,
+            "first_seen": "t", "crop_path": "x", "photo_deleted": True}
+    r = post(base + "/api/flag", {"flag": flag, "crop": "data:image/jpeg;base64," + base64.b64encode(jpeg()).decode()})
+    assert r["item"]["label"] == "unknown"
+    srv.shutdown()

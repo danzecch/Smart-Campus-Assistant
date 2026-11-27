@@ -47,6 +47,10 @@ LABEL_WORDS = {
     "phone": ["phone", "iphone", "smartphone", "mobile", "handy", "telefono", "cellulare"],
     "book": ["book", "textbook", "notebook", "buch", "skript", "libro", "quaderno"],
     "umbrella": ["umbrella", "regenschirm", "schirm", "ombrello"],
+    "pen": ["pen", "pencil", "marker", "stift", "kugelschreiber", "penna"],
+    "keys": ["key", "keys", "schluessel", "schlüssel", "chiave", "chiavi"],
+    "wallet": ["wallet", "purse", "geldbeutel", "portemonnaie", "portafoglio"],
+    "glasses": ["glasses", "spectacles", "brille", "occhiali"],
     "jacket": ["jacket", "coat", "hoodie", "jumper", "sweater", "jacke", "mantel", "giacca", "cappotto"],
 }
 # labels that are close enough to deserve a weaker hit
