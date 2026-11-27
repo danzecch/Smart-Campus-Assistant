@@ -6,7 +6,8 @@ Tested by Claude in the user's Chrome on 2026-11-28:
   occupied (red) -> empty, camera LOCKED (orange) -> camera OPEN (green) after EMPTY_MS (20 s for the test, 10 min for real).
 - The camera needs a picture: Velxio's camera button asks Chrome for the webcam, so the simulated camera is your real webcam.
   Allow it, point it at an empty background BEFORE the sketch starts (that is the morning photo), then put an item in view.
-- Not tested yet: the item result on screen (waiting for a camera picture), posting to the laptop site.
+- Item test (user's webcam, empty background then an item): screen showed NEW ITEM FOUND, serial `object_flag x_m=3.00 y_m=4.08 box=68,76,24,44`. Whether the box matched the item was not checked against a ground truth.
+- Not tested yet: posting to the laptop site, person gate (stub).
 
 How to repeat:
 1. Open the example link above. Replace the sketch with: lines 1-69 of the example (up to `static RoundDisplay tft;`), plus `#include "esp_camera.h"` after `#include <SD.h>`, plus the code of `room_node_velxio.ino` in this folder.
