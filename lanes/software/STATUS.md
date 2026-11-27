@@ -11,3 +11,9 @@
 - honest numbers: detector names the item correctly on only 3 of 8 close-up photos, so the person picks the category with a button and the camera only suggests and crops. Colour is computed from the crop (rule based, middle 60% of the crop). All seeded items are real photos but simulated as found items (`source: sim`).
 - extra fields on the kiosk items (additive to object_flag): color, note, via=kiosk, status found|claimed, pickup_code.
 - not mine: booking and week calendar on the kiosk screen belong to lane demo (needs one more view in site.html).
+
+## Real office photos (Fri 21:46): 2 views, empty vs one item
+- umbrella (view A) found at the right place (IoU 0.99), but only named "unknown". Black travel bottle (view B) found (IoU 1.0) and named "cup" (it is a tumbler, so acceptable). 1 stray blob in view A (a pen that moved on a desk). Shifted empty photo: 0 flags. Ceiling light fires falsely without the ignore zone.
+- needed for real photos, now options of `ItemScanner`: `align=True` (hand held or shaky camera, ORB + homography), `min_frac=0.0006` (items are small in a wide shot), `small_unknown=True` (report small blobs the detector can not name), `ignore_zones=[(0,0,1,0.30)]` (ceiling). Photos scaled to 60%.
+- person gate on region crops now needs 0.60 (was 0.35): a ceiling light was read as a person at 0.51 and blocked the whole photo. The whole photo is still checked at 0.30. Known gap: a partly visible arm at the image edge is NOT detected as a person (no face, and only the item crop is stored anyway).
+- tests: tests/test_office.py (7 pass), 80 total. Photos in testdata/office (4 files).

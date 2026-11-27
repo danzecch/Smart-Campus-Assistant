@@ -21,6 +21,7 @@ import numpy as np
 
 EMPTY_MINUTES_REQUIRED = 10  # camera rule in SPEC.md
 MAX_ITEM_FRAC = 0.12         # a changed blob larger than this share of the photo is not a lost item
+REGION_PERSON_CONF = 0.60    # person score needed on a small changed-region crop (the whole photo is checked at 0.30)
 
 COCO = (
     "person bicycle car motorcycle airplane bus train truck boat traffic_light fire_hydrant "
@@ -161,6 +162,26 @@ class CameraModel:
         return round((u - 0.5) * width, 2), round(self.y_near_m + t * (self.y_far_m - self.y_near_m), 2)
 
 
+def align_to(base: np.ndarray, photo: np.ndarray, max_features: int = 4000) -> np.ndarray:
+    """Warp `photo` onto `base` (ORB features + homography). Handles a camera that moved a little
+    (hand held test photos, a shaky mount). Returns the photo unchanged if too few features match."""
+    g1, g2 = (cv2.cvtColor(x, cv2.COLOR_BGR2GRAY) for x in (base, photo))
+    orb = cv2.ORB_create(max_features)
+    k1, d1 = orb.detectAndCompute(g1, None)
+    k2, d2 = orb.detectAndCompute(g2, None)
+    if d1 is None or d2 is None:
+        return photo
+    m = sorted(cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(d2, d1), key=lambda x: x.distance)[:800]
+    if len(m) < 30:
+        return photo
+    src = np.float32([k2[x.queryIdx].pt for x in m])
+    dst = np.float32([k1[x.trainIdx].pt for x in m])
+    H, inl = cv2.findHomography(src, dst, cv2.RANSAC, 2.0)
+    if H is None or inl.sum() < 30:
+        return photo
+    return cv2.warpPerspective(photo, H, (base.shape[1], base.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+
+
 # ---------------------------------------------------------------- scanner
 @dataclass
 class Candidate:
@@ -176,13 +197,19 @@ class ItemScanner:
     """One scanner per room. Call scan() every time the camera is allowed to fire."""
 
     def __init__(self, room_id: str, baseline: np.ndarray, detector, out_dir: str,
-                 camera: CameraModel | None = None, confirm_after: int = 2):
+                 camera: CameraModel | None = None, confirm_after: int = 2,
+                 align: bool = False, min_frac: float = 0.004, small_unknown: bool = False,
+                 ignore_zones: list | None = None):
         self.room_id = room_id
         self.baseline = baseline
         self.det = detector
         self.out_dir = out_dir
         self.camera = camera or CameraModel()
         self.confirm_after = confirm_after
+        self.align = align                  # warp each photo onto the baseline first
+        self.min_frac = min_frac            # smallest changed blob that is looked at (share of the photo)
+        self.small_unknown = small_unknown  # also report small blobs the detector can not name
+        self.ignore_zones = ignore_zones or []  # (x1, y1, x2, y2) as 0..1 shares of the photo: no items there (ceiling, window)
         self.cands: list[Candidate] = []
         os.makedirs(os.path.join(out_dir, "crops"), exist_ok=True)
 
@@ -200,10 +227,17 @@ class ItemScanner:
         if self.person_in(dets):
             self._delete(photo_path)
             return {"status": "discarded_person", "flags": []}
+        if self.align:
+            photo = align_to(self.baseline, photo)
         h, w = photo.shape[:2]
         mask = changed_mask(self.baseline, photo)
         found: list[tuple[str, tuple]] = []
-        for r in regions(mask):  # every changed blob is classified on its own, small crop
+        for r in regions(mask, min_frac=self.min_frac):  # every changed blob is classified on its own, small crop
+            if self.align and (r[0] <= 8 or r[1] <= 8 or r[2] >= w - 8 or r[3] >= h - 8):
+                continue  # blobs on the image border are warp edges, not items
+            cx, cy = (r[0] + r[2]) / 2 / w, (r[1] + r[3]) / 2 / h
+            if any(z[0] <= cx <= z[2] and z[1] <= cy <= z[3] for z in self.ignore_zones):
+                continue
             verdict = self._classify_region(photo, r, w, h)
             if verdict == "__person__":
                 self._delete(photo_path)
@@ -229,14 +263,14 @@ class ItemScanner:
             pad = int(padf * max(r[2] - r[0], r[3] - r[1]))
             x1, y1, x2, y2 = max(0, r[0] - pad), max(0, r[1] - pad), min(w, r[2] + pad), min(h, r[3] + pad)
             for d in self.det.detect(photo[y1:y2, x1:x2], conf=0.15):
-                if d.name == "person" and d.conf >= 0.35:
+                if d.name == "person" and d.conf >= REGION_PERSON_CONF:
                     return "__person__"
                 v = self._verdict(d, r, area)
                 if v is not False and (best is None or d.conf > best[0]):
                     best = (d.conf, v)
         if best is not None:
             return best[1]
-        return "unknown" if area >= 0.01 else None
+        return "unknown" if (area >= 0.01 or self.small_unknown) else None
 
     @staticmethod
     def _verdict(d: Detection, r: tuple, area: float):
