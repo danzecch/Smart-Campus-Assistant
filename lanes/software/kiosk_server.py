@@ -24,12 +24,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import finder as F  # noqa: E402
 import namer  # noqa: E402
+from imagenet_namer import ImageNetNamer  # noqa: E402
 import lostitems as L  # noqa: E402
 
 
 def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
     cat = F.Catalog(root)
     det = detector or L.OnnxDetector()
+    local_namer = ImageNetNamer()
     rooms = {}  # latest simulated or real room_state per room
     page = open(os.path.join(HERE, "kiosk.html"), "rb").read()
 
@@ -99,7 +101,8 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 except Exception:
                     return self._send(400, {"error": "bad image"})
                 return self._send(200, F.suggest(img, det, os.environ.get("ANTHROPIC_API_KEY"),
-                                                 os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com")))
+                                                 os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com"),
+                                                 namer=local_namer))
             if self.path == "/api/found":
                 try:
                     raw = base64.b64decode(b["image"].split(",", 1)[1])

@@ -75,10 +75,12 @@ async function cam(){try{stream=await navigator.mediaDevices.getUserMedia({video
 function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 async function suggest(){const m=$("fmsg");m.innerHTML='<span class="mu">Looking at the item...</span>';
  try{const d=await (await fetch("/api/suggest",{method:"POST",body:JSON.stringify({image:shot})})).json();
-  if(d.status==="no_item")m.innerHTML='<span class="warn">No item found. Put it on the table and retake.</span>';
+  if(d.preview){shot=d.preview;const im=new Image();im.onload=()=>{const c=$("snap");c.width=im.width;c.height=im.height;c.getContext("2d").drawImage(im,0,0)};im.src=shot}
+  const fm=d.faces?'<div class="ok">'+(d.faces>1?d.faces+" faces":"A face")+' found and hidden. Only the item picture is kept.</div>':"";
+  if(d.status==="no_item")m.innerHTML=fm+'<span class="warn">No item found. Put it on the table and retake.</span>';
   else if(d.label){fcat=d.label;[...$("fcat").children].forEach(c=>c.classList.toggle("on",c.textContent===fcat));
-   m.innerHTML='<span class="ok">Looks like: <b>'+esc(d.label)+'</b></span> <span class="mu">(tap another category to change)</span>'}
-  else m.innerHTML='<span class="mu">Not sure what it is. Please pick a category.'+(d.claude?"":" (Automatic naming is off: start the server with ANTHROPIC_API_KEY set.)")+'</span>'}catch(e){m.textContent=""}}
+   m.innerHTML=fm+'<span class="ok">Looks like: <b>'+esc(d.label)+'</b></span> <span class="mu">(tap another category to change)</span>'}
+  else m.innerHTML=fm+'<span class="mu">Not sure what it is. Please pick a category.'+(d.claude?"":" (Automatic naming is off: start the server with ANTHROPIC_API_KEY set.)")+'</span>'}catch(e){m.textContent=""}}
 function frozen(c){shot=c.toDataURL("image/jpeg",0.9);suggest();$("vid").classList.add("hide");$("snap").classList.remove("hide");$("retake").classList.remove("hide");$("save").classList.remove("hide")}
 $("shot").onclick=()=>{const v=$("vid"),c=$("snap");c.width=v.videoWidth||640;c.height=v.videoHeight||480;c.getContext("2d").drawImage(v,0,0,c.width,c.height);frozen(c)};
 $("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=$("snap"),k=Math.min(1,960/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);frozen(c)};im.src=URL.createObjectURL(f)};

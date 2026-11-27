@@ -302,22 +302,34 @@ def _crop(photo, box):
     return photo[max(0, int(box[1]) - pad):min(h, int(box[3]) + pad), max(0, int(box[0]) - pad):min(w, int(box[2]) + pad)]
 
 
-def suggest(photo: np.ndarray, detector, api_key: str | None = None, base_url: str = "https://api.anthropic.com") -> dict:
+def suggest(photo: np.ndarray, detector, api_key: str | None = None, base_url: str = "https://api.anthropic.com",
+            namer=None) -> dict:
     """Name the item in a fresh kiosk photo without saving anything.
-    -> {status: ok|no_item, label: str|None, by: claude|detector|None}"""
+    Order: vision model (if key) -> local ImageNet classifier -> detector (only if >= 60% sure).
+    -> {status: ok|no_item, label: str|None, by: claude|imagenet|detector|None, claude: bool,
+        faces: int, preview: JPEG data URL of the photo with faces hidden}"""
+    import base64
+    n_faces = len(face_boxes(photo))
     photo = blur_faces(photo)
+    ok_p, pbuf = cv2.imencode(".jpg", photo, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    extra = {"claude": bool(api_key), "faces": n_faces,
+             "preview": "data:image/jpeg;base64," + base64.b64encode(pbuf.tobytes()).decode() if ok_p else None}
     status, label, box, conf = _find_item(photo, detector)
     if status != "ok":
-        return {"status": status, "label": None, "by": None, "claude": bool(api_key)}
-    if api_key:  # the vision model is far better on odd items (folded umbrella), the detector is the fallback
-        import namer
+        return {"status": status, "label": None, "by": None, **extra}
+    if api_key:  # the vision model is far better on odd items (folded umbrella), the others are the fallback
+        import namer as vision
         ok, buf = cv2.imencode(".jpg", _crop(photo, box))
-        lab = namer.name_crop(buf.tobytes(), api_key, base_url=base_url) if ok else None
+        lab = vision.name_crop(buf.tobytes(), api_key, base_url=base_url) if ok else None
         if lab:
-            return {"status": "ok", "label": lab, "by": "claude", "claude": True}
+            return {"status": "ok", "label": lab, "by": "claude", **extra}
+    if namer is not None:
+        lab, _ = namer.name(photo)
+        if lab:
+            return {"status": "ok", "label": lab, "by": "imagenet", **extra}
     if label and conf >= SUGGEST_MIN_CONF:
-        return {"status": "ok", "label": label, "by": "detector", "claude": bool(api_key)}
-    return {"status": "ok", "label": None, "by": None, "claude": bool(api_key)}
+        return {"status": "ok", "label": label, "by": "detector", **extra}
+    return {"status": "ok", "label": None, "by": None, **extra}
 
 
 def intake(photo: np.ndarray, detector, catalog: Catalog, room_id: str, ts: str,

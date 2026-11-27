@@ -28,6 +28,10 @@ with sync_playwright() as p:
     pg.click("#fcat button:text('umbrella')"); pg.fill("#note", "red handle"); pg.click("#save"); pg.wait_for_selector("#fmsg .ok")
     chk("found item saved", "Saved" in pg.inner_text("#fmsg"))
     pg.screenshot(path="/tmp/kiosk_found.png")
+    pg.click("#retake") if pg.locator("#retake:not(.hide)").count() else None
+    pg.set_input_files("#file", os.path.join(HERE, "testdata", "face_nasa.jpg"))
+    pg.wait_for_function("document.getElementById('fmsg').innerText.includes('found and hidden')", timeout=15000)
+    chk("page says a face was found and hidden", "found and hidden" in pg.inner_text("#fmsg"))
     pg.click("#tl"); pg.fill("#q", "umbrella red handle"); pg.click("#go")
     try: pg.wait_for_function("document.getElementById('res').innerText.includes('red handle')", timeout=5000)
     except Exception: pass

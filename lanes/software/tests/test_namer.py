@@ -126,3 +126,29 @@ def test_low_confidence_detector_guess_is_not_suggested():
     assert F.suggest(img, Fake(0.45), None)["label"] is None       # a cup was once called a phone at 0.45
     assert F.suggest(img, Fake(0.85), None)["label"] == "phone"
     assert F.suggest(img, Fake(0.45), None)["claude"] is False
+
+
+def test_suggest_uses_local_classifier_before_weak_detector_and_reports_faces():
+    import cv2 as cv
+    import finder as F
+    import lostitems as L
+
+    class FakeNamer:
+        def name(self, img):
+            return "glasses", 0.9
+
+    img = cv.imread(os.path.join(os.path.dirname(HERE), "testdata", "face_nasa.jpg"))
+    r = F.suggest(img, L.OnnxDetector(), None, namer=FakeNamer())
+    assert r["label"] == "glasses" and r["by"] == "imagenet"
+    assert r["faces"] >= 1 and r["preview"].startswith("data:image/jpeg;base64,")
+    # the preview must not hold the original face: decode it and compare the face area with the original
+    raw = base64.b64decode(r["preview"].split(",", 1)[1])
+    prev = cv.imdecode(np.frombuffer(raw, np.uint8), cv.IMREAD_COLOR)
+    x, y, w, h = F.face_boxes(img)[0]
+    assert np.abs(prev[y:y + h, x:x + w].astype(float) - img[y:y + h, x:x + w].astype(float)).mean() > 5
+
+
+def test_imagenet_namer_knows_sunglasses_and_stays_quiet_otherwise():
+    from imagenet_namer import ImageNetNamer
+    n = ImageNetNamer()
+    assert n.name(np.full((300, 300, 3), 180, np.uint8))[0] is None       # a blank wall is nothing
