@@ -99,13 +99,16 @@ def test_found_flow_then_search_then_claim(base):
     assert oid not in [x["item"]["object_id"] for x in json.loads(body)["results"]]
 
 
-def test_found_with_person_is_rejected_and_nothing_saved(base):
-    s = M["person"][0]
-    before = len(json.loads(get(base + "/api/items")[2])["items"])
-    st, r = post(base + "/api/found", {"image": data_url(cv2.imread(os.path.join(DATA, s["photo"]))),
-                                       "category": "bag", "room": "K1.03"})
-    assert st == 422 and r["status"] == "rejected_person"
-    assert len(json.loads(get(base + "/api/items")[2])["items"]) == before
+def test_found_with_face_in_view_saves_crop_without_face(base):
+    img = cv2.imread(os.path.join(DATA, "face_nasa.jpg"))
+    st, r = post(base + "/api/found", {"image": data_url(img), "category": "glasses", "room": "K1.03"})
+    assert st == 200 and r["status"] == "stored"
+    import finder as F
+    _, ct, raw = get(base + "/" + r["item"]["crop_path"])
+    import numpy as np
+    crop = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+    from test_finder import flat_share
+    assert all(flat_share(crop, b) > 0.8 for b in F.face_boxes(crop))
 
 
 def test_bad_requests(base):
@@ -123,7 +126,6 @@ def test_suggest_names_item_and_saves_nothing(base):
     assert len(json.loads(get(base + "/api/items")[2])["items"]) == before
 
 
-def test_suggest_rejects_person(base):
-    s = M["person"][0]
-    st, r = post(base + "/api/suggest", {"image": data_url(cv2.imread(os.path.join(DATA, s["photo"])))})
-    assert r["status"] == "rejected_person"
+def test_suggest_works_with_a_face_in_view(base):
+    st, r = post(base + "/api/suggest", {"image": data_url(cv2.imread(os.path.join(DATA, "face_nasa.jpg")))})
+    assert st == 200 and r["status"] == "ok"

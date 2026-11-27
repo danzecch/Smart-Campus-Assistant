@@ -186,18 +186,35 @@ def test_intake_without_category_still_stores_unknown(det, tmp_path):
     assert r["status"] == "stored" and r["item"]["label"] in list(L.ITEM_LABELS.values()) + ["unknown"]
 
 
-def test_intake_rejects_photo_with_a_person_and_stores_nothing(det, tmp_path):
+def flat_share(img, box):
+    """Share of neighbouring pixels that are (almost) equal inside a box: ~0.25 for a real face, ~0.9 when pixelated."""
+    x, y, w, h = box
+    x, y, w, h = x + w // 4, y + h // 4, w // 2, h // 2  # the middle of the face box: eyes, nose, mouth
+    r = cv2.cvtColor(img[y:y + h, x:x + w], cv2.COLOR_BGR2GRAY).astype(int)
+    return float((np.abs(np.diff(r, axis=1)) < 3).mean())
+
+
+def test_face_is_found_and_blurred():
+    img = cv2.imread(os.path.join(DATA, "face_nasa.jpg"))
+    faces = F.face_boxes(img)
+    assert faces, "face detector must see the astronaut"
+    out = F.blur_faces(img)
+    x, y, w, h = faces[0]
+    a, b = img[y:y + h, x:x + w].astype(float), out[y:y + h, x:x + w].astype(float)
+    assert np.abs(a - b).mean() > 5                      # face region changed
+    assert flat_share(img, faces[0]) < 0.5 < 0.8 < flat_share(out, faces[0])  # real face has detail, the result is flat blocks
+    assert (out[: max(0, y - 80)] == img[: max(0, y - 80)]).all()  # rest of the photo untouched
+
+
+def test_intake_with_a_person_in_view_stores_item_crop_with_blurred_face(det, tmp_path):
+    img = cv2.imread(os.path.join(DATA, "face_nasa.jpg"))
+    p = tmp_path / "s.jpg"
+    cv2.imwrite(str(p), img)
     cat = F.Catalog(str(tmp_path / "cat"))
-    for s in M["person"]:
-        p = tmp_path / ("p_" + s["photo"])
-        cv2.imwrite(str(p), cv2.imread(os.path.join(DATA, s["photo"])))
-        r = F.intake(cv2.imread(str(p)), det, cat, "K1.03", "2026-11-28T09:00:00Z",
-                     category="bag", photo_path=str(p))
-        assert r["status"] == "rejected_person", s["tag"]
-        assert not p.exists()
-    assert cat.items() == []
-    crops = os.path.join(str(tmp_path / "cat"), "crops")
-    assert os.listdir(crops) == []
+    r = F.intake(img, det, cat, "K1.03", "2026-11-28T09:00:00Z", category="glasses", photo_path=str(p))
+    assert r["status"] == "stored" and not p.exists()
+    crop = cv2.imread(os.path.join(str(tmp_path / "cat"), r["item"]["crop_path"]))
+    assert all(flat_share(crop, b) > 0.8 for b in F.face_boxes(crop))  # nothing readable left (a detector may still fire on the blocks)
 
 
 def test_intake_blank_photo_is_rejected(det, tmp_path):

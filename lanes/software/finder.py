@@ -228,16 +228,45 @@ class Catalog:
 
 
 # ---------------------------------------------------------------- intake
-PERSON_CONF = 0.45         # any person at least this sure: reject the whole photo
 BLANK_STD = 5.0            # a photo this flat has nothing in it
 
 
+_CASCADES = {}
+
+
+def _cascade(name):
+    if name not in _CASCADES:
+        _CASCADES[name] = cv2.CascadeClassifier(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", name))
+    return _CASCADES[name]
+
+
+def face_boxes(img: np.ndarray) -> list[tuple]:
+    """Faces (frontal and side view) as (x, y, w, h). Haar cascades, no network, no new dependency."""
+    g = cv2.equalizeHist(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    w = g.shape[1]
+    out = [tuple(int(v) for v in b) for b in _cascade("haarcascade_frontalface_alt2.xml").detectMultiScale(g, 1.1, 3, minSize=(30, 30))]
+    prof = _cascade("haarcascade_profileface.xml")
+    out += [tuple(int(v) for v in b) for b in prof.detectMultiScale(g, 1.1, 4, minSize=(30, 30))]
+    out += [(w - x - bw, y, bw, bh) for (x, y, bw, bh) in prof.detectMultiScale(cv2.flip(g, 1), 1.1, 4, minSize=(30, 30))]
+    return out
+
+
+def blur_faces(img: np.ndarray) -> np.ndarray:
+    """Kiosk privacy: the person holding the item is always in view, so faces are pixelated before anything else happens."""
+    out = img.copy()
+    for x, y, w, h in face_boxes(img):
+        m = int(0.25 * max(w, h))  # a bit more than the face box: hair line and chin
+        x1, y1, x2, y2 = max(0, x - m), max(0, y - m), min(img.shape[1], x + w + m), min(img.shape[0], y + h + m)
+        roi = out[y1:y2, x1:x2]
+        small = cv2.resize(roi, (6, 6), interpolation=cv2.INTER_AREA)  # 6 x 6 blocks: nothing recognisable is left
+        out[y1:y2, x1:x2] = cv2.resize(small, (x2 - x1, y2 - y1), interpolation=cv2.INTER_NEAREST)
+    return out
+
+
 def _find_item(photo: np.ndarray, detector):
-    """-> (status, label|None, box|None). status: ok | rejected_person | no_item."""
+    """-> (status, label|None, box|None). status: ok | no_item. Faces must already be blurred."""
     h, w = photo.shape[:2]
     dets = detector.detect(photo, conf=0.15)
-    if any(d.name == "person" and d.conf >= PERSON_CONF for d in dets):
-        return "rejected_person", None, None
     best = None  # (score, label, box)
     for d in dets:
         if d.name in L.ITEM_LABELS:
@@ -267,6 +296,7 @@ def _crop(photo, box):
 def suggest(photo: np.ndarray, detector, api_key: str | None = None, base_url: str = "https://api.anthropic.com") -> dict:
     """Name the item in a fresh kiosk photo without saving anything.
     -> {status: ok|rejected_person|no_item, label: str|None, by: claude|detector|None}"""
+    photo = blur_faces(photo)
     status, label, box = _find_item(photo, detector)
     if status != "ok":
         return {"status": status, "label": None, "by": None}
@@ -281,8 +311,9 @@ def suggest(photo: np.ndarray, detector, api_key: str | None = None, base_url: s
 
 def intake(photo: np.ndarray, detector, catalog: Catalog, room_id: str, ts: str,
            category: str | None = None, note: str = "", photo_path: str | None = None) -> dict:
-    """Process one kiosk photo. Returns {status: stored|rejected_person|no_item, item?}."""
+    """Process one kiosk photo. Returns {status: stored|no_item, item?}. Faces are blurred, the photo is deleted."""
     try:
+        photo = blur_faces(photo)  # the stored crop never contains a readable face
         status, label, box = _find_item(photo, detector)
         if status != "ok":
             return {"status": status}

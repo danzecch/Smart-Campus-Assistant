@@ -34,7 +34,7 @@ video,canvas.snap{width:100%;max-width:640px;border-radius:14px;background:#000;
 </section>
 <section id="found" class="hide">
  <h2>I found something</h2>
- <p class="mu">Put the item on the table in front of the camera. Please keep people out of the picture. The photo is never saved, only a small picture of the item.</p>
+ <p class="mu">Put the item on the table in front of the camera. Hold it up to the camera. The photo is never saved, only a small picture of the item, and faces are hidden.</p>
  <video id="vid" autoplay playsinline muted></video><canvas id="snap" class="snap hide"></canvas>
  <div class="row"><button class="pri" id="shot">Take photo</button><button id="retake" class="hide">Retake</button>
  <label class="mu" id="fl">or choose a file <input type="file" id="file" accept="image/*" capture="environment"></label></div>
@@ -75,8 +75,7 @@ async function cam(){try{stream=await navigator.mediaDevices.getUserMedia({video
 function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 async function suggest(){const m=$("fmsg");m.innerHTML='<span class="mu">Looking at the item...</span>';
  try{const d=await (await fetch("/api/suggest",{method:"POST",body:JSON.stringify({image:shot})})).json();
-  if(d.status==="rejected_person")m.innerHTML='<span class="warn">A person is in the picture. Please photograph only the item.</span>';
-  else if(d.status==="no_item")m.innerHTML='<span class="warn">No item found. Put it on the table and retake.</span>';
+  if(d.status==="no_item")m.innerHTML='<span class="warn">No item found. Put it on the table and retake.</span>';
   else if(d.label){fcat=d.label;[...$("fcat").children].forEach(c=>c.classList.toggle("on",c.textContent===fcat));
    m.innerHTML='<span class="ok">Looks like: <b>'+esc(d.label)+'</b></span> <span class="mu">(tap another category to change)</span>'}
   else m.innerHTML='<span class="mu">Could not tell what it is. Please pick a category.</span>'}catch(e){m.textContent=""}}
@@ -87,7 +86,7 @@ $("retake").onclick=()=>{shot=null;$("vid").classList.remove("hide");$("snap").c
 $("save").onclick=async()=>{$("fmsg").textContent="Saving...";const r=await fetch("/api/found",{method:"POST",body:JSON.stringify({image:shot,category:fcat,note:$("note").value,room:$("froom").value})});const d=await r.json();
  $("note").value="";$("retake").click();
  if(r.ok){$("fmsg").innerHTML=`<span class="ok">Saved. Thank you! Please hand the item in at the desk.</span><div class="grid">${card({item:d.item})}</div>`.replace(/<button[^>]*claim[^>]*>This is mine<\/button>/,"")}
- else $("fmsg").innerHTML=`<span class="warn">${d.status==="rejected_person"?"A person is in the picture, so nothing was saved. Please photograph only the item.":"We could not see an item. Put it on the table and try again."}</span>`}
+ else $("fmsg").innerHTML=`<span class="warn">${"We could not see an item. Hold it in front of the camera and try again."}</span>`}
 
 const seen=new Set();let first=true;
 async function poll(){try{

@@ -113,7 +113,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 if r["status"] == "stored":
                     p = os.path.join(root, r["item"]["crop_path"])
                     r["item"] = auto_name(r["item"], open(p, "rb").read())
-                code = {"stored": 200, "rejected_person": 422, "no_item": 422}[r["status"]]
+                code = {"stored": 200, "no_item": 422}[r["status"]]
                 return self._send(code, r)
             if self.path == "/api/room_state":  # room_state contract + camera: locked|open
                 if not b.get("room_id"):

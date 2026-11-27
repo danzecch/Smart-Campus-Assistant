@@ -29,3 +29,7 @@
 - Added `namer.py`: optional vision model naming (Claude API, claude-haiku-5-5), only for items the detector left "unknown", only the item crop is sent. Active when `ANTHROPIC_API_KEY` is set when starting kiosk_server.py; otherwise manual "Name it". Costs a fraction of a cent per item. NOT tested against the real API (no key here), only against a local fake: tests/test_namer.py. 95 tests pass.
 - New labels in the kiosk: pen, keys, wallet, glasses (additive to the SPEC list).
 - Kiosk: after a photo is taken, /api/suggest names the item (Claude if key set, else detector) and preselects the category. 99 tests.
+
+## Kiosk privacy change (Fri 23:05)
+- At the kiosk the person holding the item is always in view, so a person in the photo is no longer a reason to reject. Instead faces are pixelated (Haar cascades in models/, no network) BEFORE detection, naming and cropping; the photo is still deleted and only the item crop is stored. The room camera (ItemScanner) still discards any photo with a person.
+- Weak: Haar misses turned-away or tilted faces, so a partly visible face may stay. On Daniele's glasses test the crop held no face. Without an API key the detector guessed "phone" for sunglasses (wrong); with the vision model it should say glasses (untested on the real API). 99 tests.
