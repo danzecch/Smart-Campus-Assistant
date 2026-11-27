@@ -39,9 +39,17 @@ class ImageNetNamer:
         idx = {v: int(k) for k, v in names.items()}
         self.groups = {lab: [idx[c] for c in cls if c in idx] for lab, cls in GROUPS.items()}
 
-    def probs(self, img: np.ndarray) -> np.ndarray:
+    def _run(self, img: np.ndarray):
         x = cv2.resize(img, (224, 224))[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0
-        return self.sess.run(None, {self.inp: x})[0][0]
+        return self.sess.run(None, {self.inp: x})  # [probs (1, 1000), features (1, 1280)]
+
+    def probs(self, img: np.ndarray) -> np.ndarray:
+        return self._run(img)[0][0]
+
+    def embed(self, img: np.ndarray) -> np.ndarray:
+        """Unit length fingerprint of the picture (1280 numbers) for matching against taught examples."""
+        f = self._run(img)[1][0]
+        return f / (np.linalg.norm(f) + 1e-9)
 
     def name(self, img: np.ndarray) -> tuple[str | None, float]:
         p = self.probs(img)

@@ -25,19 +25,26 @@ sys.path.insert(0, HERE)
 import finder as F  # noqa: E402
 import namer  # noqa: E402
 from imagenet_namer import ImageNetNamer  # noqa: E402
+from fewshot import ExampleStore  # noqa: E402
 import lostitems as L  # noqa: E402
+
+
+def cloud_key():
+    """Cloud naming sends the item crop out of the device. Off unless KIOSK_ALLOW_CLOUD=1 is set on purpose."""
+    return os.environ.get("ANTHROPIC_API_KEY") if os.environ.get("KIOSK_ALLOW_CLOUD") == "1" else None
 
 
 def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
     cat = F.Catalog(root)
     det = detector or L.OnnxDetector()
     local_namer = ImageNetNamer()
+    examples = ExampleStore(root)
     rooms = {}  # latest simulated or real room_state per room
     page = open(os.path.join(HERE, "kiosk.html"), "rb").read()
 
     def auto_name(rec: dict, jpeg: bytes) -> dict:
         """Unknown item + API key set -> ask a vision model. The kiosk works without it."""
-        key = os.environ.get("ANTHROPIC_API_KEY")
+        key = cloud_key()
         if rec.get("label") == "unknown" and key:
             lab = namer.name_crop(jpeg, key, base_url=os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com"))
             if lab:
@@ -100,9 +107,9 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     assert img is not None
                 except Exception:
                     return self._send(400, {"error": "bad image"})
-                return self._send(200, F.suggest(img, det, os.environ.get("ANTHROPIC_API_KEY"),
+                return self._send(200, F.suggest(img, det, cloud_key(),
                                                  os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com"),
-                                                 namer=local_namer))
+                                                 namer=local_namer, examples=examples))
             if self.path == "/api/found":
                 try:
                     raw = base64.b64decode(b["image"].split(",", 1)[1])
@@ -114,6 +121,8 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 r = F.intake(img, det, cat, room_id=str(b.get("room") or "K1.03"), ts=ts,
                              category=b.get("category") or None, note=str(b.get("note") or "")[:200])
                 if r["status"] == "stored":
+                    # learn: this picture, as a person named it, helps naming the next one
+                    examples.add(r["item"]["label"], local_namer.embed(F.blur_faces(img)))
                     p = os.path.join(root, r["item"]["crop_path"])
                     r["item"] = auto_name(r["item"], open(p, "rb").read())
                 code = {"stored": 200, "no_item": 422}[r["status"]]

@@ -303,10 +303,10 @@ def _crop(photo, box):
 
 
 def suggest(photo: np.ndarray, detector, api_key: str | None = None, base_url: str = "https://api.anthropic.com",
-            namer=None) -> dict:
+            namer=None, examples=None) -> dict:
     """Name the item in a fresh kiosk photo without saving anything.
-    Order: vision model (if key) -> local ImageNet classifier -> detector (only if >= 60% sure).
-    -> {status: ok|no_item, label: str|None, by: claude|imagenet|detector|None, claude: bool,
+    Order: vision model (if key) -> taught examples -> local ImageNet classifier -> detector (only if >= 60% sure).
+    -> {status: ok|no_item, label: str|None, by: claude|taught|imagenet|detector|None, claude: bool,
         faces: int, preview: JPEG data URL of the photo with faces hidden}"""
     import base64
     n_faces = len(face_boxes(photo))
@@ -323,6 +323,10 @@ def suggest(photo: np.ndarray, detector, api_key: str | None = None, base_url: s
         lab = vision.name_crop(buf.tobytes(), api_key, base_url=base_url) if ok else None
         if lab:
             return {"status": "ok", "label": lab, "by": "claude", **extra}
+    if namer is not None and examples is not None and examples.count():
+        lab, _ = examples.predict(namer.embed(photo))
+        if lab:  # seen before (or very like something a person already named): the kiosk learned it
+            return {"status": "ok", "label": lab, "by": "taught", **extra}
     if namer is not None:
         lab, _ = namer.name(photo)
         if lab:

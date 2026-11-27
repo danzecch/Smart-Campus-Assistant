@@ -36,3 +36,5 @@
 - Setup: use lanes/software/requirements.txt (OpenCV must be 4.10, 5.1 has no face detector).
 - Check: detector too weak for kiosk naming (mug->phone at 0.45). Tested YOLOE open vocab: glasses ok 0.63, mug->bottle 0.30, umbrella never. Vision model (API key) is the reliable path. Detector guesses shown only at >=0.60. cup/bottle are twins in search. 101 tests.
 - Kiosk naming order: vision model (API key) -> local ImageNet classifier (models/yolov8s-cls.onnx, 25 MB, glasses 0.99 on Daniele's photo, mug 0.28 and a 2nd mug photo not recognised) -> detector (>= 0.60). The page now says "A face found and hidden" and shows the face-hidden picture. 104 checks. Mug seen from below with a black strap is still not recognised locally: use the API key or pick the category.
+
+- Naming is local by default: taught examples (kNN on yolov8s-cls features) -> ImageNet -> detector. Claude vision only if KIOSK_ALLOW_CLOUD=1 and a key are both set. Teach: `python3 teach.py photos/` (folders named by category).

@@ -12,3 +12,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-27 night: asked to connect the simulator to the lost-items site. AI added room_sim.py, /api/room_state and /api/flag, live strip in kiosk.html, tests + browser check. Human still to check: run both terminals and watch the site.
 - 2026-11-27 night: Daniele wanted only own photos and umbrella search to work. AI removed COCO seed, unknown items now match label searches, added Name-it on cards, stable ids. Human: rerun on Mac.
 - 2026-11-27 night: Daniele wants automatic naming. AI compared 3 local models on office crops (all fail on umbrella), added optional Claude vision namer. Human: set ANTHROPIC_API_KEY and check the umbrella gets named.
+- 2026-11-27: local few-shot recognizer (fewshot.py, teach.py), cloud naming opt-in only. AI built + 111 tests; human to try own mug photos.
