@@ -1,0 +1,194 @@
+{
+ "scenes": [
+  {
+   "tag": "bag_0",
+   "label": "bag",
+   "coco": "handbag",
+   "source": "000000000127",
+   "base": "base_bag_0.jpg",
+   "photo": "scene_bag_0.jpg",
+   "box": [
+    199,
+    337,
+    372,
+    418
+   ]
+  },
+  {
+   "tag": "bag_1",
+   "label": "bag",
+   "coco": "handbag",
+   "source": "000000000315",
+   "base": "base_bag_1.jpg",
+   "photo": "scene_bag_1.jpg",
+   "box": [
+    363,
+    272,
+    542,
+    446
+   ]
+  },
+  {
+   "tag": "bottle_0",
+   "label": "bottle",
+   "coco": "bottle",
+   "source": "000000000142",
+   "base": "base_bottle_0.jpg",
+   "photo": "scene_bottle_0.jpg",
+   "box": [
+    352,
+    291,
+    484,
+    480
+   ]
+  },
+  {
+   "tag": "bottle_1",
+   "label": "bottle",
+   "coco": "bottle",
+   "source": "000000000283",
+   "base": "base_bottle_1.jpg",
+   "photo": "scene_bottle_1.jpg",
+   "box": [
+    382,
+    268,
+    442,
+    417
+   ]
+  },
+  {
+   "tag": "cup_0",
+   "label": "cup",
+   "coco": "cup",
+   "source": "000000000450",
+   "base": "base_cup_0.jpg",
+   "photo": "scene_cup_0.jpg",
+   "box": [
+    405,
+    283,
+    492,
+    469
+   ]
+  },
+  {
+   "tag": "cup_1",
+   "label": "cup",
+   "coco": "cup",
+   "source": "000000000562",
+   "base": "base_cup_1.jpg",
+   "photo": "scene_cup_1.jpg",
+   "box": [
+    305,
+    290,
+    405,
+    438
+   ]
+  },
+  {
+   "tag": "book_0",
+   "label": "book",
+   "coco": "book",
+   "source": "000000000127",
+   "base": "base_book_0.jpg",
+   "photo": "scene_book_0.jpg",
+   "box": [
+    136,
+    218,
+    298,
+    342
+   ]
+  },
+  {
+   "tag": "umbrella_0",
+   "label": "umbrella",
+   "coco": "umbrella",
+   "source": "000000000315",
+   "base": "base_umbrella_0.jpg",
+   "photo": "scene_umbrella_0.jpg",
+   "box": [
+    164,
+    309,
+    275,
+    475
+   ]
+  },
+  {
+   "tag": "umbrella_1",
+   "label": "umbrella",
+   "coco": "umbrella",
+   "source": "000000000127",
+   "base": "base_umbrella_1.jpg",
+   "photo": "scene_umbrella_1.jpg",
+   "box": [
+    253,
+    259,
+    427,
+    416
+   ]
+  }
+ ],
+ "person": [
+  {
+   "tag": "person_0",
+   "base": "base_person_0.jpg",
+   "photo": "scene_person_0.jpg",
+   "box": [
+    215,
+    150,
+    425,
+    450
+   ]
+  },
+  {
+   "tag": "person_1",
+   "base": "base_person_1.jpg",
+   "photo": "scene_person_1.jpg",
+   "box": [
+    201,
+    150,
+    439,
+    450
+   ]
+  },
+  {
+   "tag": "person_2",
+   "base": "base_person_2.jpg",
+   "photo": "scene_person_2.jpg",
+   "box": [
+    239,
+    150,
+    401,
+    450
+   ]
+  }
+ ],
+ "furniture": [
+  {
+   "tag": "chair_0",
+   "base": "base_chair_0.jpg",
+   "photo": "scene_chair_0.jpg",
+   "box": [
+    271,
+    200,
+    489,
+    460
+   ]
+  },
+  {
+   "tag": "chair_1",
+   "base": "base_chair_1.jpg",
+   "photo": "scene_chair_1.jpg",
+   "box": [
+    250,
+    248,
+    510,
+    413
+   ]
+  }
+ ],
+ "empty": [
+  "empty_0.jpg",
+  "empty_1.jpg",
+  "empty_2.jpg"
+ ]
+}
