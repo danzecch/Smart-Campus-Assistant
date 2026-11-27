@@ -6,6 +6,8 @@ on the website. Everything is labelled source=sim. Photos are real, the room_sta
 
   python3 room_sim.py [--url http://localhost:8080] [--speed 1.0]     (speed = real seconds per sim minute)
 """
+from __future__ import annotations
+
 import argparse
 import base64
 import datetime as dt
