@@ -42,8 +42,8 @@ A student has a booked room that is empty and a friend who lost a backpack. Toda
 
 ## Must-have (the demo fails without these)
 - [ ] room_state from presence_signal, with two sensor votes, works on mock scenes (empty, walking, still)
-- [ ] Item detection from an empty-room baseline photo and a later photo, person photos deleted
-- [ ] Assistant screen plays the three beats from one click each
+- [x] Item detection from an empty-room baseline photo and a later photo, person photos deleted (lane software, 31 tests, naming accuracy only 3 of 9 on test composites)
+- [x] Assistant screen plays the three beats from one click each (lane demo, 48 checks, simulated sensor data)
 
 ## Nice-to-have (only after every must-have passes, never after the freeze)
 - [ ] 3D room map with pin and item crop
@@ -101,7 +101,7 @@ Every message is one JSON object. Every field has a unit and an example. `source
 | room_state | empty_minutes | int | Minutes since both sensors last saw anyone | 22 |
 | object_flag | object_id | string | Unique per item | obj-3 |
 | object_flag | room_id | string | Room code | K1.07 |
-| object_flag | label | string | bag, bottle, laptop, jacket, or unknown | bag |
+| object_flag | label | string | bag, bottle, laptop, cup, phone, book, umbrella, jacket, or unknown | bag |
 | object_flag | x_m | float | Position on the room map, metres right of the board | -0.4 |
 | object_flag | y_m | float | Position on the room map, metres in front of the board | 2.1 |
 | object_flag | first_seen | string | UTC time the object appeared | 2026-11-28T09:20:00Z |
