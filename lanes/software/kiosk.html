@@ -22,6 +22,7 @@ video,canvas.snap{width:100%;max-width:640px;border-radius:14px;background:#000;
 <header><b>Lost and found</b>
 <button id="tl" class="pri">I lost something</button><button id="tf">I found something</button></header>
 <main>
+<section id="live"><div id="rs" class="mu">Room cameras: waiting for data...</div><div class="grid" id="feed"></div></section>
 <section id="lost">
  <h2>I lost something</h2>
  <p class="mu">Describe it in your own words (English, Deutsch, Italiano). Example: "black bag", "blaue Flasche", "zaino nero".</p>
@@ -78,4 +79,13 @@ $("save").onclick=async()=>{$("fmsg").textContent="Saving...";const r=await fetc
  $("note").value="";$("retake").click();
  if(r.ok){$("fmsg").innerHTML=`<span class="ok">Saved. Thank you! Please hand the item in at the desk.</span><div class="grid">${card({item:d.item})}</div>`.replace(/<button[^>]*claim[^>]*>This is mine<\/button>/,"")}
  else $("fmsg").innerHTML=`<span class="warn">${d.status==="rejected_person"?"A person is in the picture, so nothing was saved. Please photograph only the item.":"We could not see an item. Put it on the table and try again."}</span>`}
+
+const seen=new Set();let first=true;
+async function poll(){try{
+ const rs=(await (await fetch("/api/room_states")).json()).rooms;
+ $("rs").innerHTML=Object.values(rs).map(r=>`<b>${esc(r.room_id)}</b> ${r.state==="empty"?"empty "+r.empty_minutes+" min":"people inside"} · camera <b class="${r.camera==="open"?"ok":"warn"}">${esc(r.camera)}</b>${r.source==="sim"?" · simulated":""}`).join("<br>")||"Room cameras: waiting for data...";
+ const items=(await (await fetch("/api/items")).json()).items.filter(i=>i.via==="room_camera");
+ $("feed").innerHTML=items.map(i=>{const isNew=!first&&!seen.has(i.object_id);return card({item:i}).replace('<div class="it">','<div class="it" style="'+(isNew?"outline:2px solid #3ddc97":"")+'">').replace("<b>"+esc(i.label)+"</b>","<b>"+esc(i.label)+"</b> <span class=\"mu\">room camera"+(isNew?" · NEW":"")+"</span>")}).join("");
+ items.forEach(i=>seen.add(i.object_id));first=false}catch(e){}}
+poll();setInterval(poll,2000);
 </script></body></html>

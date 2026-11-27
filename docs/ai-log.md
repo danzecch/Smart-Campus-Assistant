@@ -9,3 +9,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - Human checked: nothing yet. Open: real office photos, real Live Lab signals, naming accuracy (3 of 9 on harsh composites).
 - 2026-11-27 night: asked for a kiosk (screen + camera) with findmylost style search for lost items. AI wrote finder.py, kiosk_server.py, kiosk.html, seed.py with tests first (73 pass) and a Chrome check (7 pass). Human still to check: try the kiosk with real office photos and judge the match list.
 - 2026-11-27 night: Daniele sent 4 office photos (2 empty, umbrella, black bottle). AI added align, ignore zones, small-item options, tests on the photos (80 pass). Human still to check: item crops look right; try a mounted camera view.
+- 2026-11-27 night: asked to connect the simulator to the lost-items site. AI added room_sim.py, /api/room_state and /api/flag, live strip in kiosk.html, tests + browser check. Human still to check: run both terminals and watch the site.

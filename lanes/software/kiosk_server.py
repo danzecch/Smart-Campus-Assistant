@@ -29,6 +29,7 @@ import lostitems as L  # noqa: E402
 def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
     cat = F.Catalog(root)
     det = detector or L.OnnxDetector()
+    rooms = {}  # latest simulated or real room_state per room
     page = open(os.path.join(HERE, "kiosk.html"), "rb").read()
 
     class H(BaseHTTPRequestHandler):
@@ -58,6 +59,8 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             if u.path == "/api/search":
                 res = F.search(cat.items(), one("q") or "", room=one("room"), lost_on=one("lost_on"))
                 return self._send(200, {"results": res})
+            if u.path == "/api/room_states":
+                return self._send(200, {"rooms": rooms})
             if u.path.startswith("/crops/"):
                 name = os.path.basename(u.path)
                 p = os.path.join(root, "crops", name)
@@ -88,6 +91,23 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                              category=b.get("category") or None, note=str(b.get("note") or "")[:200])
                 code = {"stored": 200, "rejected_person": 422, "no_item": 422}[r["status"]]
                 return self._send(code, r)
+            if self.path == "/api/room_state":  # room_state contract + camera: locked|open
+                if not b.get("room_id"):
+                    return self._send(400, {"error": "room_id missing"})
+                rooms[b["room_id"]] = b
+                return self._send(200, {"ok": True})
+            if self.path == "/api/flag":  # object_flag from the room camera + its crop
+                try:
+                    f, raw = b["flag"], base64.b64decode(b["crop"].split(",", 1)[1])
+                    assert f["object_id"] and f["room_id"] and f["label"] and raw[:2] == b"\xff\xd8"
+                except Exception:
+                    return self._send(400, {"error": "bad flag"})
+                rel = "crops/" + os.path.basename(f["object_id"]) + ".jpg"
+                open(os.path.join(root, rel), "wb").write(raw)
+                crop = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+                rec = cat.add(dict(f, crop_path=rel, photo_deleted=True, color=F.dominant_color(crop),
+                                   note="", via="room_camera"))
+                return self._send(200, {"item": rec})
             if self.path == "/api/claim":
                 try:
                     code = cat.claim(str(b.get("object_id")), str(b.get("name") or "")[:60])

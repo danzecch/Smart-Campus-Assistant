@@ -17,3 +17,8 @@
 - needed for real photos, now options of `ItemScanner`: `align=True` (hand held or shaky camera, ORB + homography), `min_frac=0.0006` (items are small in a wide shot), `small_unknown=True` (report small blobs the detector can not name), `ignore_zones=[(0,0,1,0.30)]` (ceiling). Photos scaled to 60%.
 - person gate on region crops now needs 0.60 (was 0.35): a ceiling light was read as a person at 0.51 and blocked the whole photo. The whole photo is still checked at 0.30. Known gap: a partly visible arm at the image edge is NOT detected as a person (no face, and only the item crop is stored anyway).
 - tests: tests/test_office.py (7 pass), 80 total. Photos in testdata/office (4 files).
+
+## Room simulator -> website (Fri 22:20)
+- `room_sim.py` replays the office photos through the real camera gate (locked until the room is empty 10 min), POSTs room_state and object_flag + crop to the kiosk. The site shows a live strip (room state, camera locked/open) and the found items, refreshing every 2 s. Tests: tests/test_sim.py (5), `check_sim.py` (6 browser checks). 85 tests total.
+- run: terminal 1 `python3 lanes/software/kiosk_server.py`, terminal 2 `python3 lanes/software/room_sim.py --speed 1.5`, open http://localhost:8080. Room state is simulated (`source: sim`); hardware lane replaces it by POSTing the same JSON to /api/room_state.
+- known: the stray pen in view A also shows up as an "unknown" item.
