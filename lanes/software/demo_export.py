@@ -13,9 +13,9 @@ shutil.rmtree(OUT, ignore_errors=True)
 M = json.load(open(os.path.join(HERE, "testdata", "manifest.json")))
 det = L.OnnxDetector()
 PLAN = [  # scene tag, room, first_seen
-    ("bottle_1", "K1.03", "2026-11-28T09:40:00Z"),
-    ("book_0", "K2.11", "2026-11-28T10:05:00Z"),
-    ("bag_1", "K1.07", "2026-11-28T11:20:00Z"),
+    ("bottle_1", "K1.03", "2026-11-28T08:40:00Z"),
+    ("book_0", "K2.11", "2026-11-28T09:05:00Z"),
+    ("bag_1", "K1.07", "2026-11-28T11:45:00Z"),
 ]
 by = {s["tag"]: s for s in M["scenes"]}
 for tag, room, ts in PLAN:
