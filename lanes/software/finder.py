@@ -232,41 +232,61 @@ PERSON_CONF = 0.45         # any person at least this sure: reject the whole pho
 BLANK_STD = 5.0            # a photo this flat has nothing in it
 
 
+def _find_item(photo: np.ndarray, detector):
+    """-> (status, label|None, box|None). status: ok | rejected_person | no_item."""
+    h, w = photo.shape[:2]
+    dets = detector.detect(photo, conf=0.15)
+    if any(d.name == "person" and d.conf >= PERSON_CONF for d in dets):
+        return "rejected_person", None, None
+    best = None  # (score, label, box)
+    for d in dets:
+        if d.name in L.ITEM_LABELS:
+            lab = L.ITEM_LABELS[d.name]
+        else:
+            v = L.ItemScanner._verdict(d, d.box, (d.box[2] - d.box[0]) * (d.box[3] - d.box[1]) / float(w * h))
+            lab = v if isinstance(v, str) else None
+        if not lab:
+            continue
+        area = (d.box[2] - d.box[0]) * (d.box[3] - d.box[1]) / float(w * h)
+        score = d.conf * (0.5 + min(area, 0.5))
+        if best is None or score > best[0]:
+            best = (score, lab, d.box)
+    if best is not None:
+        return "ok", best[1], best[2]
+    if float(photo.std()) < BLANK_STD:
+        return "no_item", None, None
+    return "ok", None, (int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8))  # item is in the middle
+
+
+def _crop(photo, box):
+    h, w = photo.shape[:2]
+    pad = int(0.08 * max(box[2] - box[0], box[3] - box[1]))
+    return photo[max(0, int(box[1]) - pad):min(h, int(box[3]) + pad), max(0, int(box[0]) - pad):min(w, int(box[2]) + pad)]
+
+
+def suggest(photo: np.ndarray, detector, api_key: str | None = None, base_url: str = "https://api.anthropic.com") -> dict:
+    """Name the item in a fresh kiosk photo without saving anything.
+    -> {status: ok|rejected_person|no_item, label: str|None, by: claude|detector|None}"""
+    status, label, box = _find_item(photo, detector)
+    if status != "ok":
+        return {"status": status, "label": None, "by": None}
+    if api_key:  # the vision model is far better on odd items (folded umbrella), the detector is the fallback
+        import namer
+        ok, buf = cv2.imencode(".jpg", _crop(photo, box))
+        lab = namer.name_crop(buf.tobytes(), api_key, base_url=base_url) if ok else None
+        if lab:
+            return {"status": "ok", "label": lab, "by": "claude"}
+    return {"status": "ok", "label": label, "by": "detector" if label else None}
+
+
 def intake(photo: np.ndarray, detector, catalog: Catalog, room_id: str, ts: str,
            category: str | None = None, note: str = "", photo_path: str | None = None) -> dict:
     """Process one kiosk photo. Returns {status: stored|rejected_person|no_item, item?}."""
     try:
-        h, w = photo.shape[:2]
-        dets = detector.detect(photo, conf=0.15)
-        people = [d for d in dets if d.name == "person" and d.conf >= PERSON_CONF]
-        if people:
-            return {"status": "rejected_person"}
-        best = None  # (score, label, box)
-        for d in dets:
-            lab = None
-            if d.name in L.ITEM_LABELS:
-                lab = L.ITEM_LABELS[d.name]
-            else:
-                v = L.ItemScanner._verdict(d, d.box, (d.box[2] - d.box[0]) * (d.box[3] - d.box[1]) / float(w * h))
-                lab = v if isinstance(v, str) else None
-            if not lab:
-                continue
-            area = (d.box[2] - d.box[0]) * (d.box[3] - d.box[1]) / float(w * h)
-            score = d.conf * (0.5 + min(area, 0.5))
-            if best is None or score > best[0]:
-                best = (score, lab, d.box)
-        if best is not None:
-            label, box = best[1], best[2]
-        elif float(photo.std()) < BLANK_STD:
-            return {"status": "no_item"}
-        else:
-            label, box = None, None
-        if box is None:  # detector saw nothing: the person put the item in the middle of the photo
-            box = (int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8))
-        pad = int(0.08 * max(box[2] - box[0], box[3] - box[1]))
-        x1, y1 = max(0, int(box[0]) - pad), max(0, int(box[1]) - pad)
-        x2, y2 = min(w, int(box[2]) + pad), min(h, int(box[3]) + pad)
-        crop = photo[y1:y2, x1:x2]
+        status, label, box = _find_item(photo, detector)
+        if status != "ok":
+            return {"status": status}
+        crop = _crop(photo, box)
         oid = "fnd-" + uuid.uuid4().hex[:6]
         rel = f"crops/{oid}.jpg"
         cv2.imwrite(os.path.join(catalog.root, rel), crop)

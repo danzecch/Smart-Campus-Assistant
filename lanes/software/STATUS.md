@@ -28,3 +28,4 @@
 - Tested on the office crops: YOLOv8n, ImageNet classifier (yolov8s/x-cls) and open-vocabulary YOLOE all fail on the folded umbrella lying on paper (pen / letter opener). Bottle: YOLOE says cup 0.70, ImageNet says milk can.
 - Added `namer.py`: optional vision model naming (Claude API, claude-haiku-5-5), only for items the detector left "unknown", only the item crop is sent. Active when `ANTHROPIC_API_KEY` is set when starting kiosk_server.py; otherwise manual "Name it". Costs a fraction of a cent per item. NOT tested against the real API (no key here), only against a local fake: tests/test_namer.py. 95 tests pass.
 - New labels in the kiosk: pen, keys, wallet, glasses (additive to the SPEC list).
+- Kiosk: after a photo is taken, /api/suggest names the item (Claude if key set, else detector) and preselects the category. 99 tests.

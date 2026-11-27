@@ -73,7 +73,14 @@ $("res").onclick=async e=>{const b=e.target.closest(".claim");if(!b)return;const
  b.parentElement.innerHTML=r.ok?`<span class="mu">Show this code at the desk</span><div class="code">${esc(d.pickup_code)}</div>`:`<span class="warn">${esc(d.error)}</span>`}
 async function cam(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});$("vid").srcObject=stream}catch(e){$("fl").classList.remove("hide");$("shot").classList.add("hide")}}
 function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-function frozen(c){shot=c.toDataURL("image/jpeg",0.9);$("vid").classList.add("hide");$("snap").classList.remove("hide");$("retake").classList.remove("hide");$("save").classList.remove("hide")}
+async function suggest(){const m=$("fmsg");m.innerHTML='<span class="mu">Looking at the item...</span>';
+ try{const d=await (await fetch("/api/suggest",{method:"POST",body:JSON.stringify({image:shot})})).json();
+  if(d.status==="rejected_person")m.innerHTML='<span class="warn">A person is in the picture. Please photograph only the item.</span>';
+  else if(d.status==="no_item")m.innerHTML='<span class="warn">No item found. Put it on the table and retake.</span>';
+  else if(d.label){fcat=d.label;[...$("fcat").children].forEach(c=>c.classList.toggle("on",c.textContent===fcat));
+   m.innerHTML='<span class="ok">Looks like: <b>'+esc(d.label)+'</b></span> <span class="mu">(tap another category to change)</span>'}
+  else m.innerHTML='<span class="mu">Could not tell what it is. Please pick a category.</span>'}catch(e){m.textContent=""}}
+function frozen(c){shot=c.toDataURL("image/jpeg",0.9);suggest();$("vid").classList.add("hide");$("snap").classList.remove("hide");$("retake").classList.remove("hide");$("save").classList.remove("hide")}
 $("shot").onclick=()=>{const v=$("vid"),c=$("snap");c.width=v.videoWidth||640;c.height=v.videoHeight||480;c.getContext("2d").drawImage(v,0,0,c.width,c.height);frozen(c)};
 $("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=$("snap"),k=Math.min(1,960/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);frozen(c)};im.src=URL.createObjectURL(f)};
 $("retake").onclick=()=>{shot=null;$("vid").classList.remove("hide");$("snap").classList.add("hide");$("retake").classList.add("hide");$("save").classList.add("hide");$("fmsg").textContent=""};

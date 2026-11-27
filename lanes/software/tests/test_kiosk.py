@@ -113,3 +113,17 @@ def test_bad_requests(base):
     assert post(base + "/api/claim", {"object_id": "zzz", "name": "A"})[0] == 404
     with pytest.raises(urllib.error.HTTPError):
         get(base + "/crops/../../etc/passwd")
+
+
+def test_suggest_names_item_and_saves_nothing(base):
+    s = next(s for s in M["scenes"] if s["tag"] == "bottle_1")
+    before = len(json.loads(get(base + "/api/items")[2])["items"])
+    st, r = post(base + "/api/suggest", {"image": data_url(kiosk_photo(s))})
+    assert st == 200 and r["status"] == "ok" and "label" in r
+    assert len(json.loads(get(base + "/api/items")[2])["items"]) == before
+
+
+def test_suggest_rejects_person(base):
+    s = M["person"][0]
+    st, r = post(base + "/api/suggest", {"image": data_url(cv2.imread(os.path.join(DATA, s["photo"])))})
+    assert r["status"] == "rejected_person"

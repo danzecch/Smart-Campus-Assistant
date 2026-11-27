@@ -96,3 +96,15 @@ def test_server_without_key_leaves_unknown(tmp_path, monkeypatch):
     r = post(base + "/api/flag", {"flag": flag, "crop": "data:image/jpeg;base64," + base64.b64encode(jpeg()).decode()})
     assert r["item"]["label"] == "unknown"
     srv.shutdown()
+
+
+def test_suggest_prefers_the_vision_model_and_falls_back_to_detector(fake_api):
+    import finder as F
+    import lostitems as L
+    img = np.full((300, 300, 3), 200, np.uint8)
+    img[80:220, 100:200] = (150, 40, 90)
+    det = L.OnnxDetector()
+    r = F.suggest(img, det, "KEY", base_url=fake_api)
+    assert r == {"status": "ok", "label": "umbrella", "by": "claude"}
+    r2 = F.suggest(img, det, None)
+    assert r2["status"] == "ok" and r2["by"] in ("detector", None)

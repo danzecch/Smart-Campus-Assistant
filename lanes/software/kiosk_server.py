@@ -91,6 +91,15 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             b = self._body()
             if not isinstance(b, dict):
                 return self._send(400, {"error": "bad json"})
+            if self.path == "/api/suggest":  # name the item in a fresh photo, saves nothing
+                try:
+                    raw = base64.b64decode(b["image"].split(",", 1)[1])
+                    img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+                    assert img is not None
+                except Exception:
+                    return self._send(400, {"error": "bad image"})
+                return self._send(200, F.suggest(img, det, os.environ.get("ANTHROPIC_API_KEY"),
+                                                 os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com")))
             if self.path == "/api/found":
                 try:
                     raw = base64.b64decode(b["image"].split(",", 1)[1])
