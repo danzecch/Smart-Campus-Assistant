@@ -20,3 +20,10 @@ How to repeat:
 `room_node_velxio.ino` is now the door camera. Tested in Velxio with the webcam: while the room is busy the button gives "REFUSED room busy";
 after the empty time the screen turns green "show the item READY"; the button (type `s` in the serial box) takes a photo: serial `photo taken, bytes=19200 avg_brightness=..`, screen "PHOTO SENT".
 Sending the photo to the kiosk (`POST /api/found`) is done by `board/board_sim.py` (run_door), not yet by the sketch. The room-camera version (frame difference) stays in `board_logic.py` + `room_node.ino` as the alternative.
+
+## Connect the simulator to the website (bridge)
+Velxio tab (https://velxio.dev) -> your kiosk on http://localhost:8080, through your own browser. No tunnel, nothing public.
+1. Update and start the kiosk on your Mac: `cd ~/hackathon-template && git pull && .venv/bin/python lanes/software/kiosk_server.py 8080` (allows calls from velxio.dev only, set KIOSK_CORS_ORIGINS to change).
+2. Open the Velxio example, paste `room_node_velxio.ino` as described above, press play.
+3. Paste `board/velxio_bridge.js` in the Velxio tab console (Chrome may ask to allow local network access: Allow).
+4. Open http://localhost:8080 in another tab. The live strip shows the simulated room state. Serial box: `e` room empties, `o` someone enters, `s` button. After the gate, `s` sends the photo and the item appears in the list.

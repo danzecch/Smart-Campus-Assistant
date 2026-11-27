@@ -16,3 +16,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-27: board logic reference + Velxio sketch + board_sim to site. AI wrote and tested logic (122 pass); sketch unrun, human must try Velxio (VELXIO-STEPS.md).
 - 2026-11-28: ran room node in Velxio (round screen + webcam as camera): gate and item found verified by eye; AI drove the browser, human placed the item.
 - 2026-11-28: door flow (DoorNode, run_door, Velxio sketch tested with screen+webcam). Human placed item and confirmed; AI drove Chrome.
+- 2026-11-28: bridge Velxio -> kiosk (CORS for velxio.dev only, velxio_bridge.js, @@ROOM/@@PHOTO serial protocol). AI wrote + tested parsing and CORS; live test pending.

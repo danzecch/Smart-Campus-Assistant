@@ -29,6 +29,9 @@ from fewshot import ExampleStore  # noqa: E402
 import lostitems as L  # noqa: E402
 
 
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("KIOSK_CORS_ORIGINS", "https://velxio.dev").split(",") if o.strip()]
+
+
 def cloud_key():
     """Cloud naming sends the item crop out of the device. Off unless KIOSK_ALLOW_CLOUD=1 is set on purpose."""
     return os.environ.get("ANTHROPIC_API_KEY") if os.environ.get("KIOSK_ALLOW_CLOUD") == "1" else None
@@ -74,8 +77,28 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self._cors()
             self.end_headers()
             self.wfile.write(body)
+
+        def _cors(self):
+            """Only the simulator tab may call us from another website (KIOSK_CORS_ORIGINS, comma separated)."""
+            o = self.headers.get("Origin")
+            if o and o in ALLOWED_ORIGINS:
+                self.send_header("Access-Control-Allow-Origin", o)
+                self.send_header("Vary", "Origin")
+
+        def do_OPTIONS(self):
+            o = self.headers.get("Origin")
+            self.send_response(204)
+            if o and o in ALLOWED_ORIGINS:
+                self._cors()
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+                self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def do_GET(self):
             u = urllib.parse.urlparse(self.path)
