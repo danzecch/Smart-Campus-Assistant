@@ -55,6 +55,7 @@ LABEL_WORDS = {
 }
 # labels that are close enough to deserve a weaker hit
 NEIGHBOURS = {("bag", "jacket"), ("cup", "bottle"), ("phone", "laptop"), ("book", "laptop")}
+TWINS = {("cup", "bottle")}
 NEAR_COLORS = {("grey", "black"), ("grey", "white"), ("pink", "red"), ("orange", "yellow"),
                ("brown", "orange"), ("purple", "blue"), ("brown", "black")}
 STOP = set("i a an the my me lost have has with and or of in on at ein eine einen mein meine meinen ich "
@@ -146,6 +147,9 @@ def search(items: list[dict], text: str, room: str | None = None, lost_on: str |
             if lab in q.labels:
                 score += 0.55
                 why.append(f"it is a {lab}")
+            elif any((lab, x) in TWINS or (x, lab) in TWINS for x in q.labels):
+                score += 0.4  # a travel mug is a cup and a bottle: searching one must show the other near the top
+                why.append(f"{lab} and what you described are almost the same thing")
             elif any((lab, x) in NEIGHBOURS or (x, lab) in NEIGHBOURS for x in q.labels):
                 score += 0.2
                 why.append(f"{lab} is close to what you described")

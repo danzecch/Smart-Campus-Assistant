@@ -28,7 +28,9 @@ with sync_playwright() as p:
     pg.click("#fcat button:text('umbrella')"); pg.fill("#note", "red handle"); pg.click("#save"); pg.wait_for_selector("#fmsg .ok")
     chk("found item saved", "Saved" in pg.inner_text("#fmsg"))
     pg.screenshot(path="/tmp/kiosk_found.png")
-    pg.click("#tl"); pg.fill("#q", "umbrella red handle"); pg.click("#go"); pg.wait_for_selector(".it")
+    pg.click("#tl"); pg.fill("#q", "umbrella red handle"); pg.click("#go")
+    try: pg.wait_for_function("document.getElementById('res').innerText.includes('red handle')", timeout=5000)
+    except Exception: pass
     chk("new item findable by its note", "red handle" in pg.inner_text("#res"))
     chk("no page errors", not errs)
     b.close()

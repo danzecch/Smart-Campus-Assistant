@@ -253,3 +253,8 @@ def test_catalog_roundtrip_and_claim(tmp_path):
     with pytest.raises(ValueError):
         cat2.claim("x", name="Bob")
     assert rec["object_id"] == "x"
+
+
+def test_cup_search_shows_bottle_near_the_top():
+    r = F.search(ITEMS, "blue cup")
+    assert r and r[0]["item"]["object_id"] == "a" and r[0]["score"] >= 0.7  # blue bottle: twin label + colour
