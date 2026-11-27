@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alive or Left Behind: campus rooms, bookings, lost items</title>
+<style>
+:root{--bg:#0F1319;--panel:#171C24;--panel2:#1D2430;--line:#2A3342;--text:#E8ECF1;--mute:#8E9AAC;--accent:#F26B3A;--blue:#4C8DFF;--amber:#F2B53A;--green:#3DCB8B;--red:#F25C5C;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(15,19,25,.92);backdrop-filter:blur(8px);z-index:20;flex-wrap:wrap}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#ff9a5c);display:grid;place-items:center;font-weight:800;color:#12161C}
+h1{font-size:17px;margin:0;letter-spacing:.2px}
+.sub{color:var(--mute);font-size:12.5px}
+.clock{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.clock b{font-size:16px}
+nav{display:flex;gap:6px;padding:10px 20px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:transparent;border:1px solid transparent;border-radius:999px;padding:8px 16px;color:var(--mute);cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--panel2);border-color:var(--line);color:var(--text)}
+nav button:hover{color:var(--text)}
+main{max-width:1180px;margin:0 auto;padding:20px}
+.view{display:none}.view.on{display:block}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card h3{margin:0 0 4px;font-size:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;border:1px solid transparent}
+.pill.free{background:rgba(61,203,139,.14);color:var(--green)}
+.pill.ghost{background:rgba(242,107,58,.16);color:var(--accent)}
+.pill.used,.pill.walkin{background:rgba(76,141,255,.15);color:var(--blue)}
+.pill.wait{background:rgba(242,181,58,.15);color:var(--amber)}
+.chip{display:inline-block;border-radius:8px;padding:2px 8px;font-size:12px;background:var(--panel2);border:1px solid var(--line);color:var(--mute)}
+.chip.sim{color:var(--amber);border-color:rgba(242,181,58,.4)}
+.chip.real{color:var(--green);border-color:rgba(61,203,139,.4)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+.dot.occupied{background:var(--blue)}.dot.empty{background:#566174}.dot.unavailable{background:transparent;border:1px solid var(--mute)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+.btn:hover{border-color:#42506a}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#12161C;font-weight:700}
+.btn.ghostbtn{border-color:var(--accent);color:var(--accent)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.sum{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.sum .card{flex:1;min-width:150px;padding:12px 16px}
+.sum b{font-size:26px;display:block;line-height:1.1}
+.tl{position:relative;height:22px;background:var(--panel2);border-radius:6px;margin:10px 0 4px;overflow:hidden}
+.tl i{position:absolute;top:3px;bottom:3px;border-radius:4px;background:rgba(76,141,255,.55)}
+.tl i.ghost{background:rgba(242,107,58,.7)}
+.tl i.released{background:repeating-linear-gradient(45deg,#3a4254 0 4px,#2a3342 4px 8px);opacity:.7}
+.tl s{position:absolute;top:0;bottom:0;width:2px;background:var(--amber)}
+.tlab{display:flex;justify-content:space-between;color:var(--mute);font-size:11px}
+.muted{color:var(--mute)}
+.small{font-size:12.5px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 0 18px}
+.flow>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;position:relative}
+.flow>div>b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#12161C;font-size:12px;margin-right:8px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.item img{width:100%;height:150px;object-fit:cover;border-radius:10px;background:#0b0e13;display:block;margin-bottom:10px}
+.item.match{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+input[type=text],textarea,select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--blue);outline-offset:1px}
+.search{display:flex;gap:10px;margin-bottom:16px}
+.chat{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px}
+@media(max-width:860px){.chat{grid-template-columns:1fr}}
+.log{height:430px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px}
+.msg{max-width:92%;padding:10px 14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.msg.me{align-self:flex-end;background:rgba(76,141,255,.18);border-color:rgba(76,141,255,.35)}
+.msg img{width:120px;height:90px;object-fit:cover;border-radius:8px;display:block;margin-top:8px}
+.msg .acts{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.beats{display:flex;flex-direction:column;gap:10px}
+.beat{width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.beat:hover{border-color:var(--accent)}
+.beat b{display:block;color:var(--accent);font-size:12px;letter-spacing:.6px;text-transform:uppercase}
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.scene{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px}
+.scene canvas{width:100%;height:44px;display:block}
+.scene h4{margin:0 0 4px;font-size:12.5px}
+.verdict{margin-top:6px;font-weight:700}
+.verdict.occ{color:var(--blue)}.verdict.emp{color:var(--green)}
+.mapwrap{position:relative;background:radial-gradient(ellipse at 50% 30%,#1b2331,#0f1319 70%);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+#map{width:100%;height:520px;display:block;cursor:grab;touch-action:none}
+#map:active{cursor:grabbing}
+.maptools{position:absolute;left:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--c)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(440px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+label{display:block;font-size:12.5px;color:var(--mute);margin:12px 0 4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);border-radius:12px;padding:10px 16px;opacity:0;pointer-events:none;transition:.25s;z-index:60}
+.toast.on{opacity:1}
+footer{max-width:1180px;margin:10px auto 40px;padding:0 20px;color:var(--mute);font-size:12.5px}
+.err{color:var(--red);font-size:13px;margin-top:8px;min-height:18px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">A</div>
+  <div><h1>Alive or Left Behind</h1><div class="sub">Campus rooms, bookings and lost items. The camera only opens its eye when the room is empty.</div></div>
+  <div class="clock"><b id="clock"></b><div class="sub">demo time</div></div>
+</header>
+<nav id="nav">
+  <button data-v="rooms" class="on">Rooms and bookings</button>
+  <button data-v="lost">Lost and found</button>
+  <button data-v="assistant">Assistant</button>
+  <button data-v="map">3D room map</button>
+</nav>
+<main>
+  <section id="v-rooms" class="view on"></section>
+  <section id="v-lost" class="view"></section>
+  <section id="v-assistant" class="view"></section>
+  <section id="v-map" class="view"></section>
+</main>
+<footer>
+  <span class="chip sim">simulated</span> Room sensors, bookings and the clock on this page are simulated until the Infineon Live Lab board delivers real signals.
+  <span class="chip real">test photo</span> Item pictures are real photos pasted into empty-room photos for testing (COCO128). Full photos are never stored: only the crop and the position.
+</footer>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const DATA = /*__DATA__*/{};
+const TZ = 'Europe/Vienna';
+const NOW = new Date(DATA.now);
+const tf = new Intl.DateTimeFormat('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: TZ});
+const df = new Intl.DateTimeFormat('en-GB', {weekday: 'short', day: 'numeric', month: 'short', timeZone: TZ});
+const fmt = iso => tf.format(new Date(iso));
+const localMin = d => { const [h, m] = tf.format(new Date(d)).split(':').map(Number); return h * 60 + m; };
+const OFF = localMin(NOW) - (NOW.getUTCHours() * 60 + NOW.getUTCMinutes());
+const dayStartUTC = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate());
+const isoAt = min => new Date(dayStartUTC + (min - OFF) * 60000).toISOString().replace('.000Z', 'Z');
+const $ = (s, r = document) => r.querySelector(s);
+const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+
+// ---------- storage (works even when the browser blocks it)
+const mem = {};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : (k in mem ? mem[k] : d); } catch (e) { return k in mem ? mem[k] : d; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// ---------- data helpers
+const rooms = DATA.rooms;
+const items = DATA.object_flags;
+const roomById = id => rooms.find(r => r.id === id);
+const bookings = () => DATA.bookings.concat(store.get('alb.bookings', []));
+const released = () => store.get('alb.released', []);
+const claimed = () => store.get('alb.claimed', []);
+const hash4 = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(16).slice(-4).padStart(4, '0'); };
+const bid = b => b.id || (b.room_id + b.start);
+const live = b => !released().includes(bid(b));
+function activeBooking(r) { return bookings().find(b => b.room_id === r.id && live(b) && new Date(b.start) <= NOW && NOW < new Date(b.end)); }
+function status(r) {
+  const b = activeBooking(r), s = r.state;
+  if (s.state === 'occupied') return b ? {k: 'used', t: 'In use', sub: 'booked and occupied', b} : {k: 'walkin', t: 'In use', sub: 'walk-in, not booked', b};
+  if (b) return s.empty_minutes >= 15 ? {k: 'ghost', t: 'Ghost booking', sub: 'booked, but empty for ' + s.empty_minutes + ' min', b} : {k: 'wait', t: 'Booked, nobody yet', sub: 'empty for ' + s.empty_minutes + ' min', b};
+  return {k: 'free', t: 'Free', sub: 'nobody there for ' + s.empty_minutes + ' min'};
+}
+const ago = iso => { const m = Math.round((NOW - new Date(iso)) / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
+
+// ---------- item colour from the crop (no network, no model)
+function colorName(img) {
+  const c = document.createElement('canvas'); c.width = c.height = 24;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data; const bins = {}; let lum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, dl = mx - mn;
+    lum += l; n++;
+    if (dl < 0.18 || l < 0.12 || l > 0.9) continue;
+    const s = dl / (1 - Math.abs(2 * l - 1));
+    if (s < 0.35) continue;
+    let h = mx === r ? ((gg - b) / dl) % 6 : mx === gg ? (b - r) / dl + 2 : (r - gg) / dl + 4; h = (h * 60 + 360) % 360;
+    const name = h < 15 || h >= 345 ? 'red' : h < 40 ? (l < 0.35 ? 'brown' : 'orange') : h < 70 ? 'yellow' : h < 165 ? 'green' : h < 255 ? 'blue' : h < 290 ? 'purple' : 'pink';
+    bins[name] = (bins[name] || 0) + 1;
+  }
+  const top = Object.entries(bins).sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] > n * 0.07) return top[0];
+  const L = lum / n; return L < 0.25 ? 'black' : L > 0.75 ? 'white' : 'grey';
+}
+items.forEach(it => { it.src = it.crop_data; const im = new Image(); im.onload = () => { it.color = colorName(im); render(); }; im.src = it.crop_data; });
+
+const SYN = {bag: ['bag', 'backpack', 'handbag', 'purse', 'suitcase', 'rucksack'], bottle: ['bottle', 'flask'], cup: ['cup', 'mug', 'glass'], laptop: ['laptop', 'notebook', 'computer', 'macbook'], phone: ['phone', 'mobile', 'smartphone', 'iphone'], book: ['book', 'textbook', 'paper'], umbrella: ['umbrella']};
+const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'brown', 'black', 'white', 'grey', 'gray'];
+function matchItems(q) {
+  const w = q.toLowerCase().replace(/[^a-z0-9. ]/g, ' ').split(/\s+/).filter(Boolean);
+  const wantLabels = Object.keys(SYN).filter(k => SYN[k].some(s => w.includes(s)));
+  const wantColors = w.filter(x => COLORS.includes(x)).map(x => x === 'gray' ? 'grey' : x);
+  const room = (q.match(/K\d\.\d{2}/i) || [''])[0].toUpperCase();
+  return items.filter(i => !claimed().includes(i.object_id)).map(i => {
+    let s = 0;
+    if (wantLabels.includes(i.label)) s += 3;
+    else if (i.label === 'unknown' && wantLabels.length) s += 1;
+    if (i.color && wantColors.includes(i.color)) s += 2;
+    if (room && i.room_id === room) s += 1;
+    return {i, s};
+  }).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+}
+
+// ---------- simulated sensor series (seeded, labelled "simulated")
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function series(scene) {
+  const r = rng(scene === 'walking' ? 11 : scene === 'still' ? 23 : 37), m = [], b = [];
+  for (let i = 0; i < 60; i++) {
+    const n = () => (r() - 0.5);
+    if (scene === 'walking') { m.push(Math.max(0, .5 + .3 * Math.sin(i / 4) + n() * .2)); b.push(Math.max(0, .1 + n() * .1)); }
+    else if (scene === 'still') { m.push(Math.max(0, .04 + n() * .04)); b.push(Math.max(0, .45 + .15 * Math.sin(i * .9) + n() * .08)); }
+    else { m.push(Math.max(0, .02 + n() * .03)); b.push(Math.max(0, .02 + n() * .02)); }
+  }
+  return {m, b};
+}
+const avg = a => a.slice(-20).reduce((x, y) => x + y, 0) / 20;
+function votes(s) { return {wifi: avg(s.m) > 0.2 ? 'occupied' : 'empty', radar: (avg(s.b) > 0.25 || avg(s.m) > 0.3) ? 'occupied' : 'empty'}; }
+function spark(cv, arr, color) {
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.strokeStyle = color; g.lineWidth = 1.6; g.beginPath();
+  arr.forEach((v, i) => { const x = i / (arr.length - 1) * w, y = h - 3 - Math.min(1, v) * (h - 6); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+}
+function scenesCard() {
+  const defs = [['walking', 'Person walking'], ['still', 'Person sitting still'], ['empty', 'Empty room']];
+  const box = el(`<div><div class="muted small">Same room, three scenes <span class="chip sim">simulated</span>. A room is called empty only when both sensors agree.</div><div class="scenes"></div></div>`);
+  defs.forEach(([k, name]) => {
+    const s = series(k), v = votes(s), occ = v.wifi === 'occupied' || v.radar === 'occupied';
+    const c = el(`<div class="scene"><h4>${name}</h4><div class="muted">Wi-Fi motion</div><canvas></canvas><div class="muted">Radar breathing</div><canvas></canvas>
+      <div><span class="dot ${v.wifi}"></span>Wi-Fi: ${v.wifi}</div><div><span class="dot ${v.radar}"></span>Radar: ${v.radar}</div><div class="verdict ${occ ? 'occ' : 'emp'}">${occ ? 'Occupied' : 'Empty'}</div></div>`);
+    box.querySelector('.scenes').appendChild(c);
+    c._s = s; c._k = k;
+  });
+  return box;
+}
+function drawScenes(root) { root.querySelectorAll('.scene').forEach(c => { const cv = c.querySelectorAll('canvas'); spark(cv[0], c._s.m, '#4C8DFF'); spark(cv[1], c._s.b, '#F26B3A'); }); }
+
+// ---------- views
+let tab = 'rooms', mapRoom = 'K1.07', selItem = null, onlyFree = false, highlight = null;
+
+function viewRooms() {
+  const st = rooms.map(r => ({r, s: status(r)}));
+  const cnt = k => st.filter(x => x.s.k === k).length;
+  const v = $('#v-rooms'); v.innerHTML = '';
+  v.appendChild(el(`<div class="sum"><div class="card"><b style="color:var(--green)">${cnt('free')}</b>free rooms</div><div class="card"><b style="color:var(--accent)">${cnt('ghost')}</b>ghost bookings</div><div class="card"><b style="color:var(--blue)">${cnt('used') + cnt('walkin')}</b>in use</div><div class="card"><b>${items.filter(i => !claimed().includes(i.object_id)).length}</b>items found</div></div>`));
+  const bar = el(`<div class="row" style="margin-bottom:14px"><label style="margin:0;display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="onlyfree" ${onlyFree ? 'checked' : ''}> Only rooms I can use now</label><span class="muted small">Free and ghost-booked rooms count as usable.</span><button class="btn primary" style="margin-left:auto" id="newbook">Book a room</button></div>`);
+  v.appendChild(bar);
+  const g = el('<div class="grid"></div>');
+  st.filter(x => !onlyFree || x.s.k === 'free' || x.s.k === 'ghost').forEach(({r, s}) => {
+    const bs = bookings().filter(b => b.room_id === r.id);
+    const segs = bs.map(b => { const a = (localMin(b.start) - 480) / 720 * 100, w = (localMin(b.end) - localMin(b.start)) / 720 * 100; const cls = !live(b) ? 'released' : (s.b && bid(s.b) === bid(b) && s.k === 'ghost') ? 'ghost' : ''; return `<i class="${cls}" style="left:${a}%;width:${w}%" title="${fmt(b.start)} to ${fmt(b.end)}"></i>`; }).join('');
+    const nowp = (localMin(NOW) - 480) / 720 * 100;
+    const nitems = items.filter(i => i.room_id === r.id && !claimed().includes(i.object_id)).length;
+    const c = el(`<div class="card" data-room="${r.id}">
+      <div class="row" style="justify-content:space-between"><h3>${r.id} <span class="muted small">floor ${r.floor}, ${r.capacity} seats</span></h3><span class="pill ${s.k}">${s.t}</span></div>
+      <div class="muted small">${s.sub}${s.b ? ' (booking ' + fmt(s.b.start) + ' to ' + fmt(s.b.end) + ', by ' + s.b.booked_by + ')' : ''}</div>
+      <div class="tl">${segs}<s style="left:${nowp}%"></s></div><div class="tlab"><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span></div>
+      <div class="small" style="margin:10px 0"><span class="dot ${r.state.wifi_vote}"></span>Wi-Fi ${r.state.wifi_vote} <span class="dot ${r.state.radar_vote}" style="margin-left:10px"></span>Radar ${r.state.radar_vote} <span class="chip sim" style="margin-left:8px">simulated</span></div>
+      <div class="row"><button class="btn" data-a="book">Book</button>${s.k === 'ghost' ? '<button class="btn ghostbtn" data-a="release">Release ghost booking</button>' : ''}<button class="btn" data-a="map">3D map${nitems ? ' (' + nitems + ' item' + (nitems > 1 ? 's' : '') + ')' : ''}</button></div></div>`);
+    c.addEventListener('click', e => {
+      const a = e.target.dataset.a; if (!a) return;
+      if (a === 'book') openBook(r.id);
+      if (a === 'map') { mapRoom = r.id; go('map'); }
+      if (a === 'release') { const l = released(); l.push(bid(s.b)); store.set('alb.released', l); toast(r.id + ' released. It is free to use now.'); render(); }
+    });
+    g.appendChild(c);
+  });
+  v.appendChild(g);
+  $('#onlyfree', v).onchange = e => { onlyFree = e.target.checked; render(); };
+  $('#newbook', v).onclick = () => openBook();
+}
+
+function openBook(roomId) {
+  const d = $('#dlg'); const nowMin = localMin(NOW); const opts = [['now', 'Now (' + tf.format(NOW) + ')']];
+  for (let m = Math.ceil((nowMin + 1) / 30) * 30; m <= 19 * 60 + 30; m += 30) opts.push([m, String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')]);
+  d.innerHTML = `<h3 style="margin:0 0 4px">Book a room</h3><div class="muted small">Your name is turned into a short anonymous code. Nobody sees it.</div>
+   <label>Room</label><select id="b-room">${rooms.map(r => `<option ${r.id === roomId ? 'selected' : ''}>${r.id}</option>`).join('')}</select>
+   <label>Start</label><select id="b-start">${opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
+   <label>Length</label><select id="b-len"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option></select>
+   <label>Your name</label><input type="text" id="b-name" placeholder="Mia">
+   <div class="err" id="b-err"></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="b-cancel">Cancel</button><button class="btn primary" id="b-ok">Book</button></div>`;
+  d.showModal();
+  $('#b-cancel').onclick = () => d.close();
+  $('#b-ok').onclick = () => {
+    const room = $('#b-room').value, sv = $('#b-start').value, len = +$('#b-len').value, name = $('#b-name').value.trim();
+    if (!name) { $('#b-err').textContent = 'Please enter your name.'; return; }
+    const sm = sv === 'now' ? nowMin : +sv, start = isoAt(sm), end = isoAt(sm + len);
+    if (sm + len > 20 * 60) { $('#b-err').textContent = 'Rooms close at 20:00.'; return; }
+    const clash = bookings().find(b => b.room_id === room && live(b) && new Date(b.start) < new Date(end) && new Date(b.end) > new Date(start));
+    if (clash) { $('#b-err').textContent = room + ' is already booked ' + fmt(clash.start) + ' to ' + fmt(clash.end) + '.'; return; }
+    const l = store.get('alb.bookings', []); l.push({id: 'u' + Date.now(), room_id: room, start, end, booked_by: hash4(name)}); store.set('alb.bookings', l);
+    d.close(); toast('Booked ' + room + ' from ' + fmt(start) + ' to ' + fmt(end) + '.'); render();
+  };
+}
+
+function itemCard(i, extra = '', match = false) {
+  const r = roomById(i.room_id);
+  const c = el(`<div class="card item ${match ? 'match' : ''}"><img alt="${i.label} found in ${i.room_id}" src="${i.src}"><div class="row" style="justify-content:space-between"><b>${i.label === 'unknown' ? 'Unrecognised object' : i.label[0].toUpperCase() + i.label.slice(1)}</b><span class="chip">${i.color || '...'}</span></div>
+   <div class="muted small">Room ${i.room_id} (floor ${r.floor}). Found ${fmt(i.first_seen)}, ${ago(i.first_seen)} ago.</div>${extra}
+   <div class="row" style="margin-top:10px"><button class="btn" data-a="map">Show on map</button><button class="btn primary" data-a="mine">That's mine</button></div></div>`);
+  c.addEventListener('click', e => {
+    const a = e.target.dataset.a;
+    if (a === 'map') { mapRoom = i.room_id; selItem = i.object_id; go('map'); }
+    if (a === 'mine') claim(i);
+  });
+  return c;
+}
+function claim(i) {
+  const code = (parseInt(hash4(i.object_id + 'x'), 16) % 9000 + 1000);
+  const d = $('#dlg');
+  d.innerHTML = `<h3 style="margin:0 0 6px">Pick-up code ${code}</h3><p class="muted">Item ${i.object_id} is in room ${i.room_id}. Show this code at the porter desk or to the room supervisor. The item is marked as claimed.</p><div class="row" style="justify-content:flex-end"><button class="btn primary" id="c-ok">Done</button></div>`;
+  d.showModal(); $('#c-ok').onclick = () => { const l = claimed(); l.push(i.object_id); store.set('alb.claimed', l); d.close(); render(); };
+}
+
+function viewLost() {
+  const v = $('#v-lost'); v.innerHTML = '';
+  v.appendChild(el(`<div class="flow"><div><b>1</b>Room empty for 10 min <div class="muted small">Wi-Fi sensing and radar must agree. Otherwise the camera stays off.</div></div><div><b>2</b>Camera opens once <div class="muted small">One photo, compared with the empty-room photo.</div></div><div><b>3</b>Person in the photo? <div class="muted small">Then the whole photo is deleted and nothing is kept.</div></div><div><b>4</b>Keep only a crop <div class="muted small">Item crop and position. The full photo is deleted right away.</div></div></div>`));
+  const q = store.get('alb.q', '');
+  const s = el(`<div class="search"><input type="text" id="q" placeholder="What did you lose? e.g. yellow bag, bottle, book in K2.11" value="${q.replace(/"/g, '&quot;')}"><button class="btn primary" id="qgo">Search</button></div>`);
+  v.appendChild(s);
+  const res = q ? matchItems(q) : [];
+  if (q) {
+    v.appendChild(el(`<h3 style="margin:6px 0 10px">${res.length ? 'Possible matches' : 'No match yet'}</h3>`));
+    if (!res.length) {
+      v.appendChild(el(`<div class="card" style="margin-bottom:16px"><div class="muted">Nothing found for "${q.replace(/</g, '&lt;')}". We keep your report and check new finds.</div><div class="row" style="margin-top:10px"><button class="btn primary" id="rep">Save my lost report</button></div></div>`));
+    } else {
+      const g = el('<div class="items" style="margin-bottom:22px"></div>'); res.forEach(x => g.appendChild(itemCard(x.i, x.i.label === 'unknown' ? '<div class="small" style="color:var(--amber);margin-top:6px">The detector could not name this item. Check the picture.</div>' : '', true))); v.appendChild(g);
+    }
+  }
+  const reports = store.get('alb.reports', []);
+  if (reports.length) v.appendChild(el(`<div class="muted small" style="margin-bottom:12px">Your saved reports: ${reports.map(r => '"' + r.replace(/</g, '&lt;') + '"').join(', ')}</div>`));
+  v.appendChild(el('<h3 style="margin:6px 0 10px">All found items</h3>'));
+  const all = items.filter(i => !claimed().includes(i.object_id));
+  const g = el('<div class="items"></div>'); all.forEach(i => g.appendChild(itemCard(i))); if (!all.length) g.appendChild(el('<div class="muted">Everything has been claimed.</div>')); v.appendChild(g);
+  const go_ = () => { store.set('alb.q', $('#q', v).value.trim()); render(); };
+  $('#qgo', v).onclick = go_; $('#q', v).onkeydown = e => { if (e.key === 'Enter') go_(); };
+  const rep = $('#rep', v); if (rep) rep.onclick = () => { const l = store.get('alb.reports', []); l.push(q); store.set('alb.reports', l); toast('Report saved.'); render(); };
+}
+
+// ---------- assistant
+const log = [];
+function say(who, html, acts = []) { log.push({who, html, acts}); renderAssistant(true); }
+function answer(text) {
+  const t = text.toLowerCase(), code = (text.match(/K\d\.\d{2}/i) || [''])[0].toUpperCase(), r = code && roomById(code);
+  if (/lost|find my|missing|left behind|forgot|misplaced|where is my/.test(t) || matchItems(text).length && /bag|bottle|book|laptop|phone|cup|umbrella/.test(t)) {
+    const res = matchItems(text);
+    if (!res.length) return {html: 'I do not see anything like that yet. The camera only checks empty rooms, so check again in a few minutes, or save a lost report in Lost and found.', acts: [['Open Lost and found', () => go('lost')]]};
+    const i = res[0].i, unk = i.label === 'unknown';
+    return {html: `${unk ? 'The closest match is an <b>unrecognised ' + (i.color || '') + ' object</b>. The detector could not name it, so please check the picture.' : 'Found a <b>' + (i.color ? i.color + ' ' : '') + i.label + '</b>.'} It is in <b>room ${i.room_id}</b>, there since ${fmt(i.first_seen)} (${ago(i.first_seen)}). Nobody has been in the room since the camera checked.`, img: i.src, acts: [['Show on 3D map', () => { mapRoom = i.room_id; selItem = i.object_id; go('map'); }], ['That\'s mine', () => claim(i)]]};
+  }
+  if (r && /book|reserve/.test(t) && !/really|actually|in use|occupied|free/.test(t)) return {html: `Opening the booking form for ${r.id}.`, acts: [], after: () => openBook(r.id)};
+  if (r) {
+    const s = status(r), v = r.state;
+    const sens = `Wi-Fi sees ${v.wifi_vote === 'empty' ? 'no movement' : 'movement'}, radar sees ${v.radar_vote === 'empty' ? 'nobody breathing' : 'a person breathing'}.`;
+    if (s.k === 'ghost') return {html: `${r.id} is booked ${fmt(s.b.start)} to ${fmt(s.b.end)}, but it is <b>empty</b>. ${sens} Nobody for ${v.empty_minutes} min. <b>Free to use.</b>`, acts: [['Release the ghost booking and use it', () => { const l = released(); l.push(bid(s.b)); store.set('alb.released', l); toast(r.id + ' released.'); render(); say('bot', r.id + ' is released and free for you.'); }], ['Show on 3D map', () => { mapRoom = r.id; go('map'); }]]};
+    if (s.k === 'free') return {html: `${r.id} is <b>free</b>. ${sens} Nobody for ${v.empty_minutes} min and no booking right now.`, acts: [['Book it', () => openBook(r.id)]]};
+    if (s.k === 'wait') return {html: `${r.id} is booked but nobody has arrived yet (${v.empty_minutes} min). I will call it a ghost booking after 15 min.`, acts: []};
+    return {html: `${r.id} is <b>in use</b> (${s.sub}). ${sens}`, acts: [['Show on 3D map', () => { mapRoom = r.id; go('map'); }]]};
+  }
+  if (/free|available|quiet|work|study|room/.test(t)) {
+    const ok = rooms.map(x => ({x, s: status(x)})).filter(y => y.s.k === 'free' || y.s.k === 'ghost');
+    if (!ok.length) return {html: 'No room is free right now.', acts: []};
+    return {html: 'You can use: ' + ok.map(y => `<b>${y.x.id}</b> (${y.s.k === 'ghost' ? 'ghost booking, empty ' + y.x.state.empty_minutes + ' min' : 'free'})`).join(', ') + '.', acts: ok.slice(0, 2).map(y => ['Ask about ' + y.x.id, () => ask('Is ' + y.x.id + ' really in use?')])};
+  }
+  if (/camera|photo|privacy|film|record/.test(t)) return {html: 'The camera stays off while anyone is in the room. It opens only after Wi-Fi sensing and radar both say the room has been empty for 10 minutes. If a person shows up in the photo, the whole photo is deleted. Otherwise I keep only a small crop of the item and its position.', acts: []};
+  return {html: 'Ask me things like <i>Is K1.07 really in use?</i>, <i>Which room is free?</i> or <i>I lost a yellow bag</i>.', acts: []};
+}
+function ask(text) { say('me', text.replace(/</g, '&lt;')); const a = answer(text); setTimeout(() => { say('bot', a.html + (a.img ? `<img alt="found item" src="${a.img}">` : ''), a.acts); if (a.after) a.after(); }, 250); }
+function renderAssistant(keep) {
+  if (tab !== 'assistant' && !keep) return;
+  const v = $('#v-assistant'); const old = $('#log', v); const top = old ? old.scrollTop : 0;
+  v.innerHTML = '';
+  const wrap = el('<div class="chat"></div>');
+  const left = el('<div class="card"><div class="log" id="log"></div><div class="row" style="margin-top:12px;flex-wrap:nowrap"><input type="text" id="ask" placeholder="Ask about a room or a lost item"><button class="btn primary" id="send">Ask</button></div></div>');
+  const L = $('#log', left);
+  if (!log.length) L.appendChild(el('<div class="msg">Hi. I know which rooms are really in use and what has been left behind. Try a demo beat on the right.</div>'));
+  log.forEach(m => { const d = el(`<div class="msg ${m.who === 'me' ? 'me' : ''}" ${m.scenes ? 'data-scenes="1"' : ''}>${m.html}</div>`); if (m.scenes) d.appendChild(scenesCard()); if (m.acts && m.acts.length) { const a = el('<div class="acts"></div>'); m.acts.forEach(([t, f]) => { const b = el(`<button class="btn">${t}</button>`); b.onclick = f; a.appendChild(b); }); d.appendChild(a); } L.appendChild(d); });
+  const right = el(`<div class="beats"><div class="card"><div class="muted small" style="margin-bottom:8px">Demo beats, one click each</div><div class="beats">
+    <button class="beat" id="b1"><b>Beat 1: ghost booking</b>Is K1.07 really in use?</button>
+    <button class="beat" id="b2"><b>Beat 2: two sensors, one answer</b>Why both Wi-Fi and radar?</button>
+    <button class="beat" id="b3"><b>Beat 3: lost item</b>I lost a bag</button></div></div></div>`);
+  wrap.appendChild(left); wrap.appendChild(right); v.appendChild(wrap);
+  L.scrollTop = keep ? L.scrollHeight : top;
+  const send = () => { const i = $('#ask', v); const t = i.value.trim(); if (t) { i.value = ''; ask(t); } };
+  $('#send', v).onclick = send; $('#ask', v).onkeydown = e => { if (e.key === 'Enter') send(); };
+  $('#b1', v).onclick = () => ask('Is K1.07 really in use?');
+  $('#b3', v).onclick = () => ask('I lost a bag');
+  $('#b2', v).onclick = () => { say('me', 'Why both Wi-Fi and radar?'); log.push({who: 'bot', html: '', acts: [], scenes: true}); renderAssistant(true); };
+  L.querySelectorAll('.msg[data-scenes]').forEach(m => drawScenes(m));
+  setTimeout(() => { if (keep) L.scrollTop = L.scrollHeight; }, 120);
+}
+
+// ---------- 3D map
+const cam = {yaw: -0.55, pitch: 0.62, zoom: 1, auto: true};
+const hits = [];
+function P(x, y, z) {
+  const X = x, Y = y - 3.5, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
+  const rx = X * c - Y * s, ry = X * s + Y * c;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  return {x: rx, y: z * cp + ry * sp, d: ry * cp - z * sp};
+}
+function viewMap() {
+  const v = $('#v-map'); v.innerHTML = '';
+  const r = roomById(mapRoom), s = status(r);
+  const head = el(`<div class="row" style="margin-bottom:12px"><select id="mroom" style="width:auto">${rooms.map(x => `<option ${x.id === mapRoom ? 'selected' : ''}>${x.id}</option>`).join('')}</select><span class="pill ${s.k}">${s.t}</span><span class="muted small">${s.sub}</span><span class="chip sim">simulated sensing</span></div>`);
+  v.appendChild(head);
+  v.appendChild(el(`<div class="mapwrap"><canvas id="map"></canvas><div class="maptools"><button class="btn" id="m-top">Top view</button><button class="btn" id="m-reset">Reset view</button></div><div class="legend"><span style="--c:var(--accent)">bag</span><span style="--c:var(--green)">bottle</span><span style="--c:var(--blue)">book</span><span style="--c:var(--amber)">unrecognised</span><span style="--c:#8E9AAC">other</span></div></div>`));
+  v.appendChild(el('<div id="mapcard" style="margin-top:12px"></div>'));
+  $('#mroom', v).onchange = e => { mapRoom = e.target.value; selItem = null; render(); };
+  $('#m-top', v).onclick = () => { cam.pitch = 1.45; cam.yaw = 0; cam.auto = false; };
+  $('#m-reset', v).onclick = () => { cam.pitch = 0.62; cam.yaw = -0.55; cam.zoom = 1; cam.auto = true; };
+  const cv = $('#map', v); let drag = null;
+  cv.onpointerdown = e => { drag = {x: e.clientX, y: e.clientY, moved: 0}; cv.setPointerCapture(e.pointerId); cam.auto = false; };
+  cv.onpointermove = e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); cam.yaw += dx * 0.008; cam.pitch = Math.max(0.15, Math.min(1.5, cam.pitch + dy * 0.006)); drag.x = e.clientX; drag.y = e.clientY; };
+  cv.onpointerup = e => { if (drag && drag.moved < 6) pick(e, cv); drag = null; };
+  cv.onwheel = e => { e.preventDefault(); cam.zoom = Math.max(0.6, Math.min(2.4, cam.zoom * (e.deltaY < 0 ? 1.08 : 0.93))); };
+  showMapCard();
+}
+function pick(e, cv) {
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  const h = hits.find(h => Math.hypot(h.x - x, h.y - y) < 18); selItem = h ? h.id : null; showMapCard();
+}
+function showMapCard() {
+  const box = $('#mapcard'); if (!box) return; box.innerHTML = '';
+  const its = items.filter(i => i.room_id === mapRoom && !claimed().includes(i.object_id));
+  const i = its.find(x => x.object_id === selItem) || its[0];
+  if (i) { selItem = i.object_id; const w = el('<div style="max-width:340px"></div>'); w.appendChild(itemCard(i, `<div class="muted small">Position: ${i.x_m} m right of the board, ${i.y_m} m in front of it.</div>`)); box.appendChild(w); }
+  else box.appendChild(el('<div class="card muted">No items found in this room. The camera checked when the room had been empty for 10 minutes.</div>'));
+}
+const LABEL_COLOR = {bag: '#F26B3A', bottle: '#3DCB8B', book: '#4C8DFF', unknown: '#F2B53A'};
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const r = Math.min(255, (n >> 16) * f) | 0, g = Math.min(255, ((n >> 8) & 255) * f) | 0, b = Math.min(255, (n & 255) * f) | 0; return `rgb(${r},${g},${b})`; }
+function drawMap(t) {
+  const cv = $('#map'); if (!cv || tab !== 'map') return;
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (cam.auto) cam.yaw += 0.0025;
+  const sc = Math.min(W / 10, H / 7.6) * cam.zoom, cx = W / 2, cy = H * 0.64;
+  const S = (x, y, z) => { const p = P(x, y, z); return {x: cx + p.x * sc, y: cy - p.y * sc, d: p.d}; };
+  const poly = (pts, fill, stroke, alpha = 1) => { g.globalAlpha = alpha; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); } g.globalAlpha = 1; };
+  const W_ = 3, D_ = 7, Hh = 2.8;
+  // floor
+  poly([S(-W_, 0, 0), S(W_, 0, 0), S(W_, D_, 0), S(-W_, D_, 0)], '#1b2331', '#33405a');
+  g.strokeStyle = 'rgba(120,140,170,.15)'; g.lineWidth = 1;
+  for (let x = -W_; x <= W_; x++) { const a = S(x, 0, 0), b = S(x, D_, 0); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  for (let y = 0; y <= D_; y++) { const a = S(-W_, y, 0), b = S(W_, y, 0); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  // walls: draw the two that are far from the camera
+  const walls = [[[-W_, 0], [W_, 0]], [[W_, 0], [W_, D_]], [[W_, D_], [-W_, D_]], [[-W_, D_], [-W_, 0]]];
+  walls.map(w => ({w, d: (S(w[0][0], w[0][1], 0).d + S(w[1][0], w[1][1], 0).d) / 2})).sort((a, b) => b.d - a.d).slice(0, 2).forEach(o => { const [a, b] = o.w; poly([S(a[0], a[1], 0), S(b[0], b[1], 0), S(b[0], b[1], Hh), S(a[0], a[1], Hh)], 'rgba(76,141,255,.07)', 'rgba(120,140,170,.35)'); });
+  // sensing: radar cone and Wi-Fi rings from the board
+  const r = roomById(mapRoom), occ = r.state.state === 'occupied';
+  const cone = [S(0, 0.1, 0.01)]; for (let a = -40; a <= 40; a += 10) { const rad = a * Math.PI / 180; cone.push(S(Math.sin(rad) * 6.5, Math.cos(rad) * 6.5, 0.01)); }
+  poly(cone, '#F26B3A', null, 0.08);
+  for (let k = 0; k < 3; k++) { const ph = ((t / 2400) + k / 3) % 1, rad = 0.5 + ph * 5.5; const ring = []; for (let a = -90; a <= 90; a += 12) { const q = a * Math.PI / 180; ring.push(S(Math.sin(q) * rad, Math.cos(q) * rad, 0.01)); } g.beginPath(); ring.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.strokeStyle = '#4C8DFF'; g.globalAlpha = 0.5 * (1 - ph); g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1; }
+  // boxes
+  const boxes = [];
+  const add = (x, y, z, w, d, h, col) => boxes.push({x, y, z, w, d, h, col});
+  [-2, 0, 2].forEach(x => [2.6, 4.6].forEach(y => { add(x - .7, y - .35, .7, 1.4, .7, .05, '#6B7A94'); [[-.65, -.3], [.6, -.3], [-.65, .25], [.6, .25]].forEach(l => add(x + l[0] - .025, y + l[1] - .025, 0, .05, .05, .7, '#3b465a')); add(x - .22, y + .55, 0, .44, .44, .45, '#2f3a4f'); }));
+  add(-.18, 0, 1.9, .36, .12, .22, '#F26B3A');
+  const faces = [];
+  boxes.forEach(b => {
+    const x0 = b.x, x1 = b.x + b.w, y0 = b.y, y1 = b.y + b.d, z0 = b.z, z1 = b.z + b.h;
+    const Q = (pts, f) => { const q = pts.map(p => S(...p)); faces.push({q, f, d: q.reduce((a, p) => a + p.d, 0) / 4, col: b.col}); };
+    Q([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 1.15);
+    Q([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], .8); Q([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], .7);
+    Q([[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], .9); Q([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], .6);
+  });
+  faces.sort((a, b) => b.d - a.d).forEach(f => poly(f.q, shade(f.col, f.f), 'rgba(0,0,0,.25)'));
+  // person marker when occupied (simulated)
+  if (occ) { const p0 = S(1.1, 3.1, 0), p1 = S(1.1, 3.1, 1.1); g.strokeStyle = '#4C8DFF'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke(); g.fillStyle = '#4C8DFF'; g.beginPath(); g.arc(p1.x, p1.y - 8, 8, 0, 7); g.fill(); g.fillStyle = '#E8ECF1'; g.font = '12px sans-serif'; g.fillText('person (simulated)', p1.x + 12, p1.y - 6); }
+  // board label
+  const bl = S(0, 0, 2.3); g.fillStyle = '#F26B3A'; g.font = '600 12px sans-serif'; g.textAlign = 'center'; g.fillText('PSOC Edge E84', bl.x, bl.y - 6); g.textAlign = 'left';
+  // item pins
+  hits.length = 0;
+  items.filter(i => i.room_id === mapRoom && !claimed().includes(i.object_id)).forEach(i => {
+    const a = S(i.x_m, i.y_m, 0), b = S(i.x_m, i.y_m, 0.9), col = LABEL_COLOR[i.label] || '#8E9AAC', sel = i.object_id === selItem;
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(a.x, a.y, 10, 4, 0, 0, 7); g.fill();
+    const pulse = sel ? 3 + Math.sin(t / 220) * 2 : 0; g.fillStyle = col; g.beginPath(); g.arc(b.x, b.y, 11 + pulse, 0, 7); g.fill();
+    g.fillStyle = '#12161C'; g.font = '700 12px sans-serif'; g.textAlign = 'center'; g.fillText(i.label === 'unknown' ? '?' : i.label[0].toUpperCase(), b.x, b.y + 4);
+    g.fillStyle = '#E8ECF1'; g.font = '12px sans-serif'; g.fillText(i.label === 'unknown' ? 'unrecognised' : i.label, b.x, b.y - 18); g.textAlign = 'left';
+    hits.push({id: i.object_id, x: b.x, y: b.y});
+  });
+}
+function loop(t) { drawMap(t); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---------- shell
+function go(t) { tab = t; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === t)); document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + t)); render(); window.scrollTo(0, 0); }
+function render() {
+  $('#clock').textContent = df.format(NOW) + ', ' + tf.format(NOW);
+  if (tab === 'rooms') viewRooms(); else if (tab === 'lost') viewLost(); else if (tab === 'assistant') renderAssistant(); else if (tab === 'map') viewMap();
+}
+$('#nav').onclick = e => { const v = e.target.dataset.v; if (v) go(v); };
+window.ALB = {go, ask, rooms, items, status, matchItems, claim, openBook, DATA};
+render();
+</script>
+</body>
+</html>
