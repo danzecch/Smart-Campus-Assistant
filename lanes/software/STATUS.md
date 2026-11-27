@@ -33,3 +33,4 @@
 ## Kiosk privacy change (Fri 23:05)
 - At the kiosk the person holding the item is always in view, so a person in the photo is no longer a reason to reject. Instead faces are pixelated (Haar cascades in models/, no network) BEFORE detection, naming and cropping; the photo is still deleted and only the item crop is stored. The room camera (ItemScanner) still discards any photo with a person.
 - Weak: Haar misses turned-away or tilted faces, so a partly visible face may stay. On Daniele's glasses test the crop held no face. Without an API key the detector guessed "phone" for sunglasses (wrong); with the vision model it should say glasses (untested on the real API). 99 tests.
+- Setup: use lanes/software/requirements.txt (OpenCV must be 4.10, 5.1 has no face detector).

@@ -235,6 +235,8 @@ _CASCADES = {}
 
 
 def _cascade(name):
+    if not hasattr(cv2, "CascadeClassifier"):
+        raise RuntimeError("OpenCV 5.1 has no face detector. Run: python3 -m pip install 'opencv-python-headless==4.10.0.84'")
     if name not in _CASCADES:
         _CASCADES[name] = cv2.CascadeClassifier(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", name))
     return _CASCADES[name]
