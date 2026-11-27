@@ -24,7 +24,7 @@ with sync_playwright() as p:
     chk("claim shows 6 digit code", len(pg.inner_text(".code").strip()) == 6)
     pg.click("#tf"); pg.set_input_files("#file", os.path.join(root, "up.jpg")); pg.wait_for_selector("#save:not(.hide)")
     pg.wait_for_function("!document.getElementById('fmsg').innerText.includes('Looking')")
-    chk("photo gets an automatic suggestion message", any(t in pg.inner_text("#fmsg") for t in ("Looks like", "Could not tell")))
+    chk("photo gets an automatic suggestion message", any(t in pg.inner_text("#fmsg") for t in ("Looks like", "Not sure")))
     pg.click("#fcat button:text('umbrella')"); pg.fill("#note", "red handle"); pg.click("#save"); pg.wait_for_selector("#fmsg .ok")
     chk("found item saved", "Saved" in pg.inner_text("#fmsg"))
     pg.screenshot(path="/tmp/kiosk_found.png")

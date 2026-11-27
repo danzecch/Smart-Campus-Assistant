@@ -265,8 +265,11 @@ def blur_faces(img: np.ndarray) -> np.ndarray:
     return out
 
 
+SUGGEST_MIN_CONF = 0.60  # the small detector is wrong too often below this (a cup was called a phone at 0.45)
+
+
 def _find_item(photo: np.ndarray, detector):
-    """-> (status, label|None, box|None). status: ok | no_item. Faces must already be blurred."""
+    """-> (status, label|None, box|None, conf). status: ok | no_item. Faces must already be blurred."""
     h, w = photo.shape[:2]
     dets = detector.detect(photo, conf=0.15)
     best = None  # (score, label, box)
@@ -281,12 +284,12 @@ def _find_item(photo: np.ndarray, detector):
         area = (d.box[2] - d.box[0]) * (d.box[3] - d.box[1]) / float(w * h)
         score = d.conf * (0.5 + min(area, 0.5))
         if best is None or score > best[0]:
-            best = (score, lab, d.box)
+            best = (score, lab, d.box, d.conf)
     if best is not None:
-        return "ok", best[1], best[2]
+        return "ok", best[1], best[2], best[3]
     if float(photo.std()) < BLANK_STD:
-        return "no_item", None, None
-    return "ok", None, (int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8))  # item is in the middle
+        return "no_item", None, None, 0.0
+    return "ok", None, (int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8)), 0.0  # item is in the middle
 
 
 def _crop(photo, box):
@@ -297,18 +300,20 @@ def _crop(photo, box):
 
 def suggest(photo: np.ndarray, detector, api_key: str | None = None, base_url: str = "https://api.anthropic.com") -> dict:
     """Name the item in a fresh kiosk photo without saving anything.
-    -> {status: ok|rejected_person|no_item, label: str|None, by: claude|detector|None}"""
+    -> {status: ok|no_item, label: str|None, by: claude|detector|None}"""
     photo = blur_faces(photo)
-    status, label, box = _find_item(photo, detector)
+    status, label, box, conf = _find_item(photo, detector)
     if status != "ok":
-        return {"status": status, "label": None, "by": None}
+        return {"status": status, "label": None, "by": None, "claude": bool(api_key)}
     if api_key:  # the vision model is far better on odd items (folded umbrella), the detector is the fallback
         import namer
         ok, buf = cv2.imencode(".jpg", _crop(photo, box))
         lab = namer.name_crop(buf.tobytes(), api_key, base_url=base_url) if ok else None
         if lab:
-            return {"status": "ok", "label": lab, "by": "claude"}
-    return {"status": "ok", "label": label, "by": "detector" if label else None}
+            return {"status": "ok", "label": lab, "by": "claude", "claude": True}
+    if label and conf >= SUGGEST_MIN_CONF:
+        return {"status": "ok", "label": label, "by": "detector", "claude": bool(api_key)}
+    return {"status": "ok", "label": None, "by": None, "claude": bool(api_key)}
 
 
 def intake(photo: np.ndarray, detector, catalog: Catalog, room_id: str, ts: str,
@@ -316,7 +321,7 @@ def intake(photo: np.ndarray, detector, catalog: Catalog, room_id: str, ts: str,
     """Process one kiosk photo. Returns {status: stored|no_item, item?}. Faces are blurred, the photo is deleted."""
     try:
         photo = blur_faces(photo)  # the stored crop never contains a readable face
-        status, label, box = _find_item(photo, detector)
+        status, label, box, _ = _find_item(photo, detector)
         if status != "ok":
             return {"status": status}
         crop = _crop(photo, box)

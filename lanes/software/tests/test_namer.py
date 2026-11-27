@@ -105,6 +105,24 @@ def test_suggest_prefers_the_vision_model_and_falls_back_to_detector(fake_api):
     img[80:220, 100:200] = (150, 40, 90)
     det = L.OnnxDetector()
     r = F.suggest(img, det, "KEY", base_url=fake_api)
-    assert r == {"status": "ok", "label": "umbrella", "by": "claude"}
+    assert r["label"] == "umbrella" and r["by"] == "claude"
     r2 = F.suggest(img, det, None)
     assert r2["status"] == "ok" and r2["by"] in ("detector", None)
+
+
+def test_low_confidence_detector_guess_is_not_suggested():
+    import finder as F
+    import lostitems as L
+
+    class Fake:
+        def __init__(self, c):
+            self.c = c
+
+        def detect(self, img, conf=0.25, iou=0.5):
+            return [L.Detection("cell_phone", self.c, (50, 50, 250, 250))]
+
+    img = np.full((300, 300, 3), 200, np.uint8)
+    img[60:240, 60:240] = (30, 30, 30)
+    assert F.suggest(img, Fake(0.45), None)["label"] is None       # a cup was once called a phone at 0.45
+    assert F.suggest(img, Fake(0.85), None)["label"] == "phone"
+    assert F.suggest(img, Fake(0.45), None)["claude"] is False
