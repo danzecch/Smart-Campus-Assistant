@@ -51,7 +51,7 @@ class ImageNetNamer:
         f = self._run(img)[1][0]
         return f / (np.linalg.norm(f) + 1e-9)
 
-    def name(self, img: np.ndarray) -> tuple[str | None, float]:
+    def name(self, img: np.ndarray, min_p: float = MIN_P) -> tuple[str | None, float]:
         p = self.probs(img)
         best = max(((lab, float(p[ix].sum())) for lab, ix in self.groups.items()), key=lambda t: t[1])
-        return (best[0], best[1]) if best[1] >= MIN_P else (None, best[1])
+        return (best[0], best[1]) if best[1] >= min_p else (None, best[1])

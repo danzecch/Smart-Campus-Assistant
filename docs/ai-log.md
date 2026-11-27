@@ -13,3 +13,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-27 night: Daniele wanted only own photos and umbrella search to work. AI removed COCO seed, unknown items now match label searches, added Name-it on cards, stable ids. Human: rerun on Mac.
 - 2026-11-27 night: Daniele wants automatic naming. AI compared 3 local models on office crops (all fail on umbrella), added optional Claude vision namer. Human: set ANTHROPIC_API_KEY and check the umbrella gets named.
 - 2026-11-27: local few-shot recognizer (fewshot.py, teach.py), cloud naming opt-in only. AI built + 111 tests; human to try own mug photos.
+- 2026-11-27: board logic reference + Velxio sketch + board_sim to site. AI wrote and tested logic (122 pass); sketch unrun, human must try Velxio (VELXIO-STEPS.md).

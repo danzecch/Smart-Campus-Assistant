@@ -38,3 +38,5 @@
 - Kiosk naming order: vision model (API key) -> local ImageNet classifier (models/yolov8s-cls.onnx, 25 MB, glasses 0.99 on Daniele's photo, mug 0.28 and a 2nd mug photo not recognised) -> detector (>= 0.60). The page now says "A face found and hidden" and shows the face-hidden picture. 104 checks. Mug seen from below with a black strap is still not recognised locally: use the API key or pick the category.
 
 - Naming is local by default: taught examples (kNN on yolov8s-cls features) -> ImageNet -> detector. Claude vision only if KIOSK_ALLOW_CLOUD=1 and a key are both set. Teach: `python3 teach.py photos/` (folders named by category).
+
+- Board logic (board/): board_logic.py portable reference (vote, 10 min gate, person drop, new-object box, crop only), board_sim.py posts it to the site, room_node.ino = C++ port for Velxio (NOT run yet, see board/VELXIO-STEPS.md). Real fixed-camera scenes: item found 7 of 9. Hand-held office photos do not work with the simple diff (needs a fixed camera). Board crops are named locally only when sure (0.5), otherwise "unknown". 122 tests.

@@ -1,0 +1,100 @@
+"""Logic that belongs ON the board (PSOC Edge E84 or the Velxio ESP32-S3 simulator).
+
+Plain Python, no libraries, integers and byte arrays only, so it ports line by line to C.
+ 1. two sensors vote (Wi-Fi + radar), unsure means "someone is there"
+ 2. the camera opens only after 10 minutes empty
+ 3. a photo with a person is dropped at once
+ 4. a new object = block-wise difference to the morning (reference) photo, light changes ignored
+ 5. only a box (later the crop) leaves the board, the full photo is dropped
+Simulated here: sensor votes come from the caller, person_fn is a stub for the NPU person detector.
+"""
+EMPTY_SECONDS = 600
+BLOCK = 4          # pixels per block side on the small grayscale frame
+THRESH = 28        # brightness change per block that counts as different
+MIN_BLOCKS = 3     # smaller changes are noise
+ROOM_W_M, ROOM_D_M = 6.0, 5.0   # assumed room size, simulated mapping from picture to metres
+
+
+def vote(wifi: str, radar: str):
+    if "occupied" in (wifi, radar):
+        return "occupied", 0.9
+    if wifi == "empty" and radar == "empty":
+        return "empty", 0.95
+    if "empty" in (wifi, radar):
+        return "empty", 0.6
+    return "occupied", 0.3  # nothing known: fail closed
+
+
+def _block_means(f, w, h):
+    bw, bh = w // BLOCK, h // BLOCK
+    out = [0] * (bw * bh)
+    for by in range(bh):
+        for bx in range(bw):
+            s = 0
+            for j in range(BLOCK):
+                row = (by * BLOCK + j) * w + bx * BLOCK
+                for i in range(BLOCK):
+                    s += f[row + i]
+            out[by * bw + bx] = s // (BLOCK * BLOCK)
+    return out, bw, bh
+
+
+def changed_box(ref, cur, w, h):
+    """(x, y, w, h) in pixels around everything new, or None."""
+    a, bw, bh = _block_means(ref, w, h)
+    b, _, _ = _block_means(cur, w, h)
+    d = [b[i] - a[i] for i in range(len(a))]
+    shift = sorted(d)[len(d) // 2]          # global light change = the median difference
+    hit = {(i % bw, i // bw) for i, v in enumerate(d) if abs(v - shift) > THRESH}
+    best = []
+    while hit:                                   # largest connected group of changed blocks wins
+        stack, grp = [hit.pop()], []
+        while stack:
+            x, y = stack.pop(); grp.append((x, y))
+            for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if nb in hit:
+                    hit.remove(nb); stack.append(nb)
+        if len(grp) > len(best):
+            best = grp
+    if len(best) < MIN_BLOCKS:
+        return None
+    x0 = min(x for x, _ in best); x1 = max(x for x, _ in best) + 1
+    y0 = min(y for _, y in best); y1 = max(y for _, y in best) + 1
+    return (x0 * BLOCK, y0 * BLOCK, (x1 - x0) * BLOCK, (y1 - y0) * BLOCK)
+
+
+class BoardNode:
+    def __init__(self, room_id, reference, w, h, grab, person_fn):
+        self.room, self.ref, self.w, self.h = room_id, reference, w, h
+        self.grab, self.person = grab, person_fn
+        self.empty_since = None
+        self.scanned = False
+        self.n = 0
+
+    def step(self, now_s, wifi, radar):
+        state, conf = vote(wifi, radar)
+        if state == "occupied":
+            self.empty_since, self.scanned = None, False
+        elif self.empty_since is None:
+            self.empty_since = now_s
+        mins = 0 if self.empty_since is None else int((now_s - self.empty_since) // 60)
+        is_open = state == "empty" and now_s - self.empty_since >= EMPTY_SECONDS
+        ev = [{"type": "room_state", "room_id": self.room, "state": state, "wifi_vote": wifi,
+               "radar_vote": radar, "confidence": conf, "empty_minutes": mins,
+               "camera": "open" if is_open else "locked"}]
+        if is_open and not self.scanned:
+            self.scanned = True
+            frame = self.grab()
+            if self.person(frame):
+                ev.append({"type": "photo_discarded", "reason": "person"})
+            else:
+                box = changed_box(self.ref, frame, self.w, self.h)
+                if box:
+                    x, y, bw, bh = box
+                    self.n += 1
+                    ev.append({"type": "object_flag", "object_id": f"brd-{self.n}", "room_id": self.room,
+                               "label": "unknown", "box": box, "photo_deleted": True,
+                               "x_m": round((x + bw / 2) / self.w * ROOM_W_M, 2),
+                               "y_m": round((y + bh / 2) / self.h * ROOM_D_M, 2)})
+            # `frame` goes out of scope here: the full photo is never stored or sent
+        return ev

@@ -51,6 +51,16 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 rec = cat.relabel(rec["object_id"], lab)
                 rec["label_by"] = "claude"
                 cat._write(rec)
+        if rec.get("label") == "unknown":  # no key (the default): name it on this machine
+            img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+            lab = None
+            if img is not None:
+                lab = examples.predict(local_namer.embed(img))[0] if examples.count() else None
+                lab = lab or local_namer.name(img, min_p=0.5)[0]  # strict: unknown beats a wrong name
+            if lab:
+                rec = cat.relabel(rec["object_id"], lab)
+                rec["label_by"] = "local"
+                cat._write(rec)
         return rec
 
     class H(BaseHTTPRequestHandler):
