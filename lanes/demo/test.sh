@@ -1,4 +1,3 @@
 #!/usr/bin/env bash
-# Lane tests. The tester agent fills this in. Exit 0 = pass, anything else = fail.
-echo "NO TESTS YET in this lane. Write them first."
-exit 0
+# Lane demo tests. Exit 0 = pass.
+cd "$(dirname "$0")" && python3 check_site.py | grep -v '^PASS'; exit "${PIPESTATUS[0]}"
