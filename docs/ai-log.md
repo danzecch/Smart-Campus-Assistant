@@ -34,3 +34,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-28: fixed address on the Olivotics domain via a named Cloudflare tunnel (Cloudflare Zero Trust Free activated by the human, tunnel campus-kiosk created in the dashboard). Token goes Chrome clipboard -> use_fixed_link.command -> .tools/tunnel_token (git-ignored); it never passes through chat or git. Human accepted the terms. Needs: dashboard public hostname lost.olivotics.com -> http://localhost:8080.
 - 2026-11-28: lost.olivotics.com failed on uni Wi-Fi (cached DNS miss), worked on mobile data. AI added second route campus.olivotics.com in Cloudflare (Chrome) and set it as public_url.
   Human to check: open https://campus.olivotics.com/guard on phone Wi-Fi and mobile data.
+- 2026-11-28: asked for front/rear camera switch on the kiosk photo screen. AI added a Flip camera button (facingMode ideal user/environment) and a test.
+  Human to check: tap Flip camera on a phone or Mac, see the view change.

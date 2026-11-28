@@ -129,3 +129,8 @@ def test_suggest_names_item_and_saves_nothing(base):
 def test_suggest_works_with_a_face_in_view(base):
     st, r = post(base + "/api/suggest", {"image": data_url(cv2.imread(os.path.join(DATA, "face_nasa.jpg")))})
     assert st == 200 and r["status"] == "ok"
+
+
+def test_kiosk_page_has_camera_flip():
+    html = open(os.path.join(os.path.dirname(__file__), "..", "kiosk.html")).read()
+    assert 'id="flip"' in html and "facingMode" in html and '"user"' in html

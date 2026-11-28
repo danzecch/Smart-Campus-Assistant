@@ -38,7 +38,7 @@ video,canvas.snap{width:100%;max-width:640px;border-radius:14px;background:#000;
  <h2>I found something</h2>
  <p class="mu">Put the item on the table in front of the camera. Hold it up to the camera. The photo is never saved, only a small picture of the item, and faces are hidden.</p>
  <video id="vid" autoplay playsinline muted></video><canvas id="snap" class="snap hide"></canvas>
- <div class="row"><button class="pri" id="shot">Take photo</button><button id="retake" class="hide">Retake</button>
+ <div class="row"><button class="pri" id="shot">Take photo</button><button id="flip" title="Switch front/rear camera">Flip camera</button><button id="retake" class="hide">Retake</button>
  <label class="mu" id="fl">or choose a file <input type="file" id="file" accept="image/*" capture="environment"></label></div>
  <div class="row" id="fcat"></div>
  <textarea id="note" rows="2" placeholder="Anything special? (sticker, name, brand)"></textarea>
@@ -76,7 +76,9 @@ document.addEventListener("change",async e=>{const s=e.target.closest(".nameit")
 $("res").onclick=async e=>{const b=e.target.closest(".claim");if(!b)return;const name=prompt("Your name for the pick-up desk:");if(!name)return;
  const r=await fetch("/api/claim",{method:"POST",body:JSON.stringify({object_id:b.dataset.id,name})});const d=await r.json();
  b.parentElement.innerHTML=r.ok?`<span class="mu">Show this code at the desk</span><div class="code">${esc(d.pickup_code)}</div>`:`<span class="warn">${esc(d.error)}</span>`}
-async function cam(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});$("vid").srcObject=stream}catch(e){$("fl").classList.remove("hide");$("shot").classList.add("hide")}}
+let facing="environment";
+async function cam(){stop();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}}});$("vid").srcObject=stream}catch(e){$("fl").classList.remove("hide");$("shot").classList.add("hide")}}
+$("flip").onclick=()=>{facing=facing==="environment"?"user":"environment";cam()};
 function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 async function suggest(){const m=$("fmsg");m.innerHTML='<span class="mu">Looking at the item...</span>';
  try{const d=await (await fetch("/api/suggest",{method:"POST",body:JSON.stringify({image:shot})})).json();
