@@ -40,3 +40,7 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: JS ran in headless Chrome (posted 632x475 for a 2212x1661 photo), but pytest and the live phone flow were not run by the AI. Run tests/test_phone.py and try the real phone; small items may be harder to name at 0.3 MP.
 - 2026-11-28 Asked: push AI commits to GitHub automatically (the AI sandbox cannot push). AI: kiosk_supervisor.sh now also runs git push every 30 s, and restarts the kiosk when HEAD changes (also for local commits).
   Human to check: run install_autostart.command once, then confirm a new commit shows up on GitHub within about a minute (errors go to /tmp/kiosk-push.log).
+- 2026-11-28: asked for front/rear switch on the phone test camera page (/phone). AI added a Flip camera button and a test.
+  Human to check: open /phone on the phone and tap Flip camera.
+- 2026-11-28: user wanted the phone own camera app instead of an in-page camera. AI made /phone BEFORE/AFTER and guard "Take photo" open the native camera app (input capture), removed the in-page camera on /phone, updated tests.
+  Human to check: tap Take photo on the phone, camera app opens, photo comes back to the page.

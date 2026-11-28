@@ -15,27 +15,18 @@ img{max-width:100%;border-radius:10px;margin-top:8px}
 <h1>Phone as room camera (test)</h1>
 <p class="mu">Prop the phone so it sees the whole room and do not move it between the two photos. This replaces the board camera. Simulated camera, real comparison.</p>
 <select id="room"><option>K1.07</option><option>K1.03</option><option>K1.05</option></select>
-<video id="v" autoplay playsinline muted style="width:100%;border-radius:12px;background:#000;display:none"></video>
-<div id="camerr" class="mu"></div>
-<canvas id="dc" style="display:none;width:100%;border-radius:12px;background:#000;margin-top:8px"></canvas><div id="dm" class="mu"></div>
-<button class="btn" id="tb">1. Take BEFORE photo (empty room)</button>
-<button class="btn pri" id="ta">2. Take AFTER photo (item left)</button>
+<label class="btn" for="bc">1. Take BEFORE photo (empty room)</label><input id="bc" type="file" accept="image/*" capture="environment">
+<label class="btn pri" for="ac">2. Take AFTER photo (item left)</label><input id="ac" type="file" accept="image/*" capture="environment">
+<p class="mu">Opens your phone camera app (use its own front/rear switch).</p>
 <p class="mu">Or pick a photo from your gallery:</p>
 <label class="btn" for="b">BEFORE from photos</label><input id="b" type="file" accept="image/*">
 <label class="btn" for="a">AFTER from photos</label><input id="a" type="file" accept="image/*">
+<canvas id="dc" style="display:none;width:100%;border-radius:12px;background:#000;margin-top:8px"></canvas><div id="dm" class="mu"></div>
 <div id="msg" class="mu">Waiting for the before photo.</div>
 <script>
 const $=id=>document.getElementById(id);
-let live=false;
-async function startCam(){
-  try{
-    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920}},audio:false});
-    $("v").srcObject=s;$("v").style.display="block";live=true;$("camerr").textContent="";
-  }catch(e){$("camerr").textContent="Camera not available here ("+(e.name||"error")+"). Use the gallery buttons below.";$("tb").disabled=$("ta").disabled=true}
-}
 const MP=0.3;   // simulated board camera: about VGA (640x480), like the real XIAO ESP32-S3 Sense
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-function fromVideo(){const v=$("v"),c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);return c}
 function fromFile(file){return new Promise(res=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{
   const c=document.createElement("canvas");c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext("2d").drawImage(i,0,0);URL.revokeObjectURL(u);res(c)};i.src=u})}
 function halve(src,tw,th){let cur=src,w=src.width,h=src.height;
@@ -65,8 +56,8 @@ async function send(kind,dataUrl){
     flagged:"New item found. The guard has an alert."}[d.status]||d.status;
   $("msg").innerHTML=t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
 }
-$("tb").onclick=()=>live&&go("before",fromVideo());$("ta").onclick=()=>live&&go("after",fromVideo());
+$("bc").onchange=async e=>e.target.files[0]&&go("before",await fromFile(e.target.files[0]));
+$("ac").onchange=async e=>e.target.files[0]&&go("after",await fromFile(e.target.files[0]));
 $("b").onchange=async e=>e.target.files[0]&&go("before",await fromFile(e.target.files[0]));
 $("a").onchange=async e=>e.target.files[0]&&go("after",await fromFile(e.target.files[0]));
-startCam();
 </script></main></body></html>
