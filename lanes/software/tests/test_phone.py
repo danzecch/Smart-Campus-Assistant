@@ -175,5 +175,5 @@ def test_guard_page_opens_native_camera_app():
 def test_phone_page_explains_it_simulates_the_03mp_room_camera():
     import os
     html = open(os.path.join(os.path.dirname(__file__), "..", "phone.html")).read()
-    assert "SIMULATED" in html and "0.3 MP" in html and 'id="flow"' in html and "@keyframes" in html
+    assert "SIMULATED" in html and "0.3 MP" in html and 'id="flow"' in html and "@keyframes" in html and "This phone stands" not in html
     assert html.count('id="msg"') == 1 and html.count('id="room"') == 1

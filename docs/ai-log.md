@@ -50,3 +50,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: tap Sign in with AAU, then claim an item. SPEC owner to decide if real SSO is wanted.
 - 2026-11-28: asked that /phone clearly shows it simulates the 0.3 MP room camera, with an animation for the jury. AI added a SIMULATED badge, an animated ceiling-camera drawing, and a 4-step strip (phone photo, shrunk to 0.3 MP, sent, guard alerted) that lights up as it runs.
   Human to check: open /phone, take two photos, watch the steps light up.
+- 2026-11-28: user found the phone page drawing unclear. AI replaced it with an 8 s loop: empty room (BEFORE), flash, bag appears, flash (AFTER), red box and Guard alerted; removed description and small text, title now Room camera + SIMULATED badge, 0.3 MP pill on the camera.
+  Human to check: open /phone and watch one loop.
