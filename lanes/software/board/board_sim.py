@@ -31,7 +31,7 @@ def post(url, obj):
     return json.loads(urllib.request.urlopen(req).read())
 
 
-def run_scene(url, s, room="K1.07"):
+def run_scene(url, s, room="K1.07", to_guard=False):
     """One empty room for 12 minutes, camera opens at minute 10. Returns the events sent."""
     base = cv2.imread(os.path.join(DATA, s["base"]))
     scene = cv2.imread(os.path.join(DATA, s["photo"]))
@@ -48,7 +48,8 @@ def run_scene(url, s, room="K1.07"):
                 jpg = cv2.imencode(".jpg", crop)[1].tobytes()
                 flag = {k: e[k] for k in ("room_id", "label", "x_m", "y_m", "photo_deleted")}
                 flag.update(object_id=f"{s['tag']}-brd", first_seen="2026-11-28T09:20:00Z", source="sim")
-                post(url + "/api/flag", {"flag": flag, "crop": "data:image/jpeg;base64," + base64.b64encode(jpg).decode()})
+                post(url + "/api/flag", {"flag": flag, "crop": "data:image/jpeg;base64," + base64.b64encode(jpg).decode(),
+                                          "to_guard": to_guard})
             sent.append((t, e["type"]))
     return sent
 

@@ -42,3 +42,9 @@
 - Board logic (board/): board_logic.py portable reference (vote, 10 min gate, person drop, new-object box, crop only), board_sim.py posts it to the site, room_node.ino = C++ port for Velxio (NOT run yet, see board/VELXIO-STEPS.md). Real fixed-camera scenes: item found 7 of 9. Hand-held office photos do not work with the simple diff (needs a fixed camera). Board crops are named locally only when sure (0.5), otherwise "unknown". 122 tests.
 
 - Door flow (new design): board_logic.DoorNode (gate, button, face drop, keeps no photo), board_sim.run_door -> kiosk /api/found, Velxio door sketch tested with round screen + webcam (refuse, ready, photo). SPEC still says "room camera": team must update SPEC.md/demo script (I may not). Earlier "person scene leaves nothing" test was vacuous (no person scenes were iterated); fixed. 126 tests.
+
+## Guard flow (2026-11-28)
+- Board flags go to `/api/flag` with `to_guard: true` and wait as `pending`. Guard page: `http://<laptop>:8080/guard`, PIN from `KIOSK_GUARD_PIN` (demo default 4711). 5 wrong PINs lock the login for 30 s.
+- Phone access: start with `KIOSK_HOST=0.0.0.0`, same Wi-Fi.
+- Light changes (off to on, sun, lamp on one side) are removed per column and row before the item search.
+- Not done: push alert (the page polls every 5 s), real HTTPS, a face detector on the board.

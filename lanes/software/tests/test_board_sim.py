@@ -59,3 +59,24 @@ def test_door_flow_stores_found_item_only_after_the_gate(tmp_path):
     items = json.loads(urllib.request.urlopen(url + "/api/items").read())["items"]
     srv.shutdown()
     assert len(items) == 1 and items[0]["room_id"] == "K1.07" and items[0]["photo_deleted"]
+
+
+def test_board_flags_wait_for_the_guard_then_appear(tmp_path, monkeypatch):
+    monkeypatch.setenv("KIOSK_GUARD_PIN", "2468")
+    srv = K.make_server(str(tmp_path), port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    for s in M["scenes"]:
+        S.run_scene(url, s, to_guard=True)
+    assert json.loads(urllib.request.urlopen(url + "/api/items").read())["items"] == []   # nothing public yet
+    req = urllib.request.Request(url + "/api/guard/login", b'{"pin":"2468"}', {"Content-Type": "application/json"})
+    tok = json.loads(urllib.request.urlopen(req).read())["token"]
+    req = urllib.request.Request(url + "/api/guard/alerts", headers={"X-Guard-Token": tok})
+    alerts = json.loads(urllib.request.urlopen(req).read())["alerts"]
+    assert len(alerts) >= 7
+    req = urllib.request.Request(url + "/api/guard/publish", json.dumps({"object_id": alerts[0]["object_id"]}).encode(),
+                                 {"Content-Type": "application/json", "X-Guard-Token": tok})
+    urllib.request.urlopen(req)
+    items = json.loads(urllib.request.urlopen(url + "/api/items").read())["items"]
+    srv.shutdown()
+    assert [i["object_id"] for i in items] == [alerts[0]["object_id"]]

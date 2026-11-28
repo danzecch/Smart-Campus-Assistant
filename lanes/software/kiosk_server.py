@@ -5,12 +5,15 @@
   GET  /api/search?q=..  "I lost something": ranked list for a description (&room=, &lost_on=)
   GET  /crops/<id>.jpg   item crop
   POST /api/found        {image: dataURL, category?, note?, room}  "I found something" (camera photo)
+  GET  /guard            phone page for the guard (PIN login, alerts, confirm, publish)
   POST /api/claim        {object_id, name} -> {pickup_code}
 
 Run:  python3 kiosk_server.py [port]      then open http://localhost:8080
 """
 import base64
 import datetime as dt
+import secrets
+import time
 import json
 import os
 import sys
@@ -44,6 +47,15 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
     examples = ExampleStore(root)
     rooms = {}  # latest simulated or real room_state per room
     page = open(os.path.join(HERE, "kiosk.html"), "rb").read()
+    guard_page = open(os.path.join(HERE, "guard.html"), "rb").read()
+    guard_pin = os.environ.get("KIOSK_GUARD_PIN", "4711")  # demo default, set KIOSK_GUARD_PIN for a real one
+    tokens, fails = set(), {"n": 0, "until": 0.0}
+
+    def guard_ok(h) -> bool:
+        return h.headers.get("X-Guard-Token", "") in tokens and bool(tokens)
+
+    def pending():
+        return sorted((i for i in cat.items() if i.get("status") == "pending"), key=lambda i: i.get("first_seen", ""))
 
     def auto_name(rec: dict, jpeg: bytes) -> dict:
         """Unknown item + API key set -> ask a vision model. The kiosk works without it."""
@@ -106,6 +118,12 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
             if u.path == "/":
                 return self._send(200, page, "text/html; charset=utf-8")
+            if u.path == "/guard":
+                return self._send(200, guard_page, "text/html; charset=utf-8")
+            if u.path == "/api/guard/alerts":
+                if not guard_ok(self):
+                    return self._send(401, {"error": "login first"})
+                return self._send(200, {"alerts": pending()})
             if u.path == "/api/items":
                 items = [i for i in cat.items() if i.get("status") == "found"]
                 items.sort(key=lambda i: i.get("first_seen", ""), reverse=True)
@@ -175,8 +193,48 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 open(os.path.join(root, rel), "wb").write(raw)
                 crop = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
                 rec = cat.add(dict(f, crop_path=rel, photo_deleted=True, color=F.dominant_color(crop),
-                                   note="", via="room_camera"))
+                                   note="", via="room_camera",
+                                   status="pending" if b.get("to_guard") else "found"))
                 return self._send(200, {"item": auto_name(rec, raw)})
+            if self.path == "/api/guard/login":
+                if time.time() < fails["until"]:
+                    return self._send(429, {"error": "too many tries, wait 30 s"})
+                if secrets.compare_digest(str(b.get("pin", "")), guard_pin):
+                    fails["n"] = 0
+                    t = secrets.token_urlsafe(16)
+                    tokens.add(t)
+                    return self._send(200, {"token": t})
+                fails["n"] += 1
+                if fails["n"] >= 5:
+                    fails["n"], fails["until"] = 0, time.time() + 30
+                return self._send(401, {"error": "wrong pin"})
+            if self.path in ("/api/guard/publish", "/api/guard/dismiss"):
+                if not guard_ok(self):
+                    return self._send(401, {"error": "login first"})
+                rec = next((i for i in pending() if i["object_id"] == str(b.get("object_id"))), None)
+                if rec is None:
+                    return self._send(404, {"error": "no such alert"})
+                if self.path.endswith("dismiss"):
+                    cat._write(dict(rec, status="dismissed"))
+                    return self._send(200, {"ok": True})
+                rec = dict(rec, status="found", guard_confirmed=True, note=str(b.get("note") or rec.get("note", ""))[:200])
+                if b.get("label") in namer.LABELS:
+                    rec.update(label=b["label"], label_by="person")
+                if b.get("image"):  # the guard holds the item and takes a picture: faces blurred, replaces the crop
+                    try:
+                        raw = base64.b64decode(b["image"].split(",", 1)[1])
+                        img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+                        assert img is not None
+                    except Exception:
+                        return self._send(400, {"error": "bad image"})
+                    img = F.blur_faces(img)
+                    s = 480 / max(img.shape[:2])
+                    if s < 1:
+                        img = cv2.resize(img, None, fx=s, fy=s)
+                    cv2.imwrite(os.path.join(root, rec["crop_path"]), img)
+                    rec.update(guard_photo=True, color=F.dominant_color(img))
+                cat._write(rec)
+                return self._send(200, {"item": rec})
             if self.path == "/api/label":  # a person names an item the camera could not name
                 if b.get("label") not in namer.LABELS:
                     return self._send(400, {"error": "bad label"})
@@ -204,6 +262,6 @@ if __name__ == "__main__":
         import seed
         seed.seed(root)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
-    srv = make_server(root, port)
-    print(f"kiosk on http://localhost:{port}  (data in {root})")
+    srv = make_server(root, port, host=os.environ.get("KIOSK_HOST", "127.0.0.1"))  # KIOSK_HOST=0.0.0.0 lets a phone in
+    print(f"kiosk on http://localhost:{port}  guard page /guard  (data in {root})")
     srv.serve_forever()
