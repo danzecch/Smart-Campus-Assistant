@@ -177,3 +177,9 @@ def test_phone_page_explains_it_simulates_the_03mp_room_camera():
     html = open(os.path.join(os.path.dirname(__file__), "..", "phone.html")).read()
     assert "SIMULATED" in html and "0.3 MP" in html and "@keyframes" in html and "This phone stands" not in html
     assert html.count('id="msg"') == 1 and html.count('id="room"') == 1
+
+
+def test_phone_page_has_big_before_after_buttons():
+    import os
+    html = open(os.path.join(os.path.dirname(__file__), "..", "phone.html")).read()
+    assert 'id="lb"' in html and 'id="la"' in html and 'for="bc"' in html and 'for="ac"' in html and ".big.done" in html

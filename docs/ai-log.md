@@ -54,3 +54,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: open /phone and watch one loop.
 - 2026-11-28: user wanted /phone simpler. AI removed the 4-step strip and long text: title Room camera + SIMULATED + AUTO 0.3 MP badges, the animated before/after drawing, two buttons BEFORE/AFTER.
   Human to check: open /phone, it should be clear at a glance.
+- 2026-11-28: asked to improve the BEFORE/AFTER buttons on /phone. AI made two large step cards (1 blue BEFORE, 2 green AFTER, camera icon, check mark when sent).
+  Human to check: open /phone, tap both, see the check marks.

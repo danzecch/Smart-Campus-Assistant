@@ -25,6 +25,12 @@ input[type=file]{display:none}select{font:inherit;width:100%;padding:12px;border
 @keyframes cn{0%,100%{opacity:.12}15%,61%{opacity:.5}}
 .rc .bag{animation:drop 8s infinite}.rc .f1{animation:flash1 8s infinite}.rc .f2{animation:flash2 8s infinite}
 .rc .tb{animation:tb 8s infinite}.rc .ta{animation:ta 8s infinite}.rc .bx{animation:bx 8s infinite}.rc .al{animation:al 8s infinite}.rc .cone{animation:cn 8s infinite}
+.big{display:flex;align-items:center;gap:14px;text-align:left;padding:16px 18px;border-radius:18px;border:2px solid #3b6ea8;background:linear-gradient(135deg,#17304d,#122338);color:#fff;font-size:22px;font-weight:800;margin:12px 0;box-shadow:0 6px 18px #0006;transition:.2s}
+.big:active{transform:scale(.97)}.big small{display:block;font-size:14px;font-weight:500;color:#b9c8d8}
+.big .n{flex:none;width:44px;height:44px;border-radius:50%;background:#3b6ea8;display:flex;align-items:center;justify-content:center;font-size:22px}
+.big .ic{margin-left:auto;font-size:34px}
+.big.after{border-color:var(--ac);background:linear-gradient(135deg,#1c6b47,#12402c)}.big.after .n{background:var(--ac);color:#06210f}
+.big.done{opacity:.8}.big.done .n{background:#fff;color:#0a7a3e}.big.done .n::before{content:"\2713"}.big.done .n span{display:none}
 img{max-width:100%;border-radius:10px;margin-top:8px}
 </style></head><body><main>
 <h1>Room camera <span class="sim">SIMULATED</span> <span class="sim" style="background:var(--ac);color:#06210f">AUTO 0.3 MP</span></h1>
@@ -44,8 +50,8 @@ img{max-width:100%;border-radius:10px;margin-top:8px}
 </svg>
 <div id="msg" style="position:sticky;top:0;z-index:5;padding:12px;border-radius:12px;background:#243042;color:#fff;margin:8px 0;font-weight:600">Take the BEFORE photo</div>
 <select id="room"><option>K1.07</option><option>K1.03</option><option>K1.05</option></select>
-<label class="btn" for="bc">📷 BEFORE: empty room</label><input id="bc" type="file" accept="image/*" capture="environment">
-<label class="btn pri" for="ac">📷 AFTER: item left</label><input id="ac" type="file" accept="image/*" capture="environment">
+<label class="big" id="lb" for="bc"><span class="n"><span>1</span></span><span>BEFORE<small>empty room</small></span><span class="ic">📷</span></label><input id="bc" type="file" accept="image/*" capture="environment">
+<label class="big after" id="la" for="ac"><span class="n"><span>2</span></span><span>AFTER<small>item left in the room</small></span><span class="ic">📷</span></label><input id="ac" type="file" accept="image/*" capture="environment">
 <details style="margin-top:14px"><summary class="mu" style="font-size:.8rem;cursor:pointer">Camera not working? Use photos instead</summary>
 <label class="btn" for="b" style="font-size:.85rem;padding:8px">BEFORE from photos</label><input id="b" type="file" accept="image/*">
 <label class="btn" for="a" style="font-size:.85rem;padding:8px">AFTER from photos</label><input id="a" type="file" accept="image/*">
@@ -87,6 +93,7 @@ async function send(kind,dataUrl){
     no_change:"No new item found (light changes are ignored).",
     flagged:"New item found. The guard has an alert."}[d.status]||d.status;
   $("dm").textContent=$("dm").textContent.replace("Uploading...","Sent.");
+  $(kind==="before"?"lb":"la").classList.add("done");if(kind==="before")$("la").classList.remove("done");
   step(d.status==="flagged"?4:5);$("msg").style.background="#1f6b45";
   $("msg").innerHTML="SENT. "+t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
 }
