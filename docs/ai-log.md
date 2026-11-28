@@ -38,3 +38,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: tap Flip camera on a phone or Mac, see the view change.
 - 2026-11-28 Asked: on /phone, show the photos shrinking to 0.3 MP before they are uploaded. AI: added a step-by-step downscale animation (MP counter, size readout) in lanes/software/phone.html; the page now uploads the 0.3 MP JPEG (about 640x480, like the board camera).
   Human to check: JS ran in headless Chrome (posted 632x475 for a 2212x1661 photo), but pytest and the live phone flow were not run by the AI. Run tests/test_phone.py and try the real phone; small items may be harder to name at 0.3 MP.
+- 2026-11-28 Asked: push AI commits to GitHub automatically (the AI sandbox cannot push). AI: kiosk_supervisor.sh now also runs git push every 30 s, and restarts the kiosk when HEAD changes (also for local commits).
+  Human to check: run install_autostart.command once, then confirm a new commit shows up on GitHub within about a minute (errors go to /tmp/kiosk-push.log).
