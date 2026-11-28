@@ -72,3 +72,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: admin demo "1 person" then "empty room" replay, see the email outbox, then POST /api/end_of_day and look at the guard alerts.
 - 2026-11-28: asked to check the ESP32 simulator takes the photo only after the server confirms the room is empty. AI: new sketch room_camera_velxio.ino (BEFORE at start, AFTER on server confirmation), bridge forwards photos and sends the confirmation, kiosk takes photos from the board as waiting items; 198 tests. Velxio run NOT done: play button redirected to a Google sign-in.
   Human to check: sign in to Velxio, press play, watch the screen go waiting -> taking -> photo sent.
+- 2026-11-28: user asked to retry the Velxio run. AI pasted the room camera sketch, compiled, ran, installed the bridge and drove the chain with a stand-in "room empty" message. Worked end to end, but 4 false items from webcam noise.
+  Human to check: watch the screen go waiting -> taking -> photo sent; decide on camera steadiness or threshold.

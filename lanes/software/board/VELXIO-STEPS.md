@@ -37,3 +37,9 @@ Velxio tab (https://velxio.dev) -> your kiosk on http://localhost:8080, through 
 New design: the board does not decide "empty". The campus site (Wi-Fi CSI) does and tells the kiosk (camera=open). The sketch takes the BEFORE photo at start, and the AFTER photo only when it gets `c` (server confirmed empty). `velxio_bridge.js` sends `c` for the server (polls /api/room_states), forwards @@BEFORE/@@AFTER to /api/room_photo (auto:true) and sends a heartbeat so the kiosk's own simulated camera stays off.
 - Checked here: kiosk side (heartbeat, auto photos -> waiting items -> booker email -> guard at end of day) in tests/test_autoscan.py.
 - NOT checked: compiling and running this sketch in Velxio (pressing play sent the tab to a Google sign-in, needs you) and the bridge typing `c` into the serial box (its selector is a guess).
+
+### Live result (Sat 21:25, Velxio in Chrome, kiosk on the Mac)
+- Compiled (about 95 s) and ran. Screen: waiting for SERVER. BEFORE photo (6017 bytes) reached the kiosk (reference_saved).
+- The campus decision was STOOD IN for by a direct POST of room_state empty + camera open (the real 10 empty minutes were skipped). The bridge then typed `c`, serial said "server says: room empty, camera open", the board took the AFTER photo (6392 bytes), the kiosk flagged it (source esp_sim), campus_app logged 4 lost items and 4 booker emails (skipped: demo address).
+- Problem: 4 items were flagged although nothing was put in front of the camera. The webcam picture shifts between the two photos (exposure, noise), so the frame-difference gives false items. Needs a steady camera or a stricter threshold. Not fixed.
+- Test items are now in the campus lost list (Z.1.09) and waiting on the kiosk.
