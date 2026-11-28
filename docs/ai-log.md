@@ -74,3 +74,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: sign in to Velxio, press play, watch the screen go waiting -> taking -> photo sent.
 - 2026-11-28: user asked to retry the Velxio run. AI pasted the room camera sketch, compiled, ran, installed the bridge and drove the chain with a stand-in "room empty" message. Worked end to end, but 4 false items from webcam noise.
   Human to check: watch the screen go waiting -> taking -> photo sent; decide on camera steadiness or threshold.
+- 2026-11-28: user said the CSI data does not work. Cause: /admin showed "board offline", no board answers the MQTT CSI stream. AI added start_csi_board.command (runs the teammate's stand-in board with the topic from .env) and started it.
+  Human to check: /admin shows "board online" and the presence score moves after "CSI recording" buttons.
