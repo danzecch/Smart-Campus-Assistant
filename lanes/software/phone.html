@@ -14,15 +14,15 @@ img{max-width:100%;border-radius:10px;margin-top:8px}
 </style></head><body><main>
 <h1>Phone as room camera (test)</h1>
 <p class="mu">Prop the phone so it sees the whole room and do not move it between the two photos. This replaces the board camera. Simulated camera, real comparison.</p>
+<div id="msg" style="position:sticky;top:0;z-index:5;padding:12px;border-radius:12px;background:#243042;color:#fff;margin:8px 0;font-weight:600">Waiting for the BEFORE photo.</div>
 <select id="room"><option>K1.07</option><option>K1.03</option><option>K1.05</option></select>
 <label class="btn" for="bc">1. Take BEFORE photo (empty room)</label><input id="bc" type="file" accept="image/*" capture="environment">
 <label class="btn pri" for="ac">2. Take AFTER photo (item left)</label><input id="ac" type="file" accept="image/*" capture="environment">
-<p class="mu">Opens your phone camera app (use its own front/rear switch).</p>
-<p class="mu">Or pick a photo from your gallery:</p>
-<label class="btn" for="b">BEFORE from photos</label><input id="b" type="file" accept="image/*">
-<label class="btn" for="a">AFTER from photos</label><input id="a" type="file" accept="image/*">
+<details style="margin-top:14px"><summary class="mu" style="font-size:.8rem;cursor:pointer">Camera not working? Use photos instead</summary>
+<label class="btn" for="b" style="font-size:.85rem;padding:8px">BEFORE from photos</label><input id="b" type="file" accept="image/*">
+<label class="btn" for="a" style="font-size:.85rem;padding:8px">AFTER from photos</label><input id="a" type="file" accept="image/*">
+</details>
 <canvas id="dc" style="display:none;width:100%;border-radius:12px;background:#000;margin-top:8px"></canvas><div id="dm" class="mu"></div>
-<div id="msg" class="mu">Waiting for the before photo.</div>
 <script>
 const $=id=>document.getElementById(id);
 const MP=0.3;   // simulated board camera: about VGA (640x480), like the real XIAO ESP32-S3 Sense
@@ -45,16 +45,20 @@ async function shrink(src,kind){   // shows the downscale step by step, returns 
   const f=halve(src,tw,th);show(tw,th,f);
   $("dm").textContent=kind.toUpperCase()+": "+W+"x"+H+" -> "+tw+"x"+th+" ("+(tw*th/1e6).toFixed(2)+" MP). Uploading...";
   await wait(500);return f.toDataURL("image/jpeg",.9)}
-async function go(kind,src){return send(kind,await shrink(src,kind))}
+async function go(kind,src){
+  const m=$("msg");m.style.background="#243042";m.textContent="Shrinking the "+kind.toUpperCase()+" photo...";
+  try{await send(kind,await shrink(src,kind))}catch(e){m.style.background="#7a1f1f";m.textContent="NOT sent: "+(e.message||"no connection")+". Try again."}}
 async function send(kind,dataUrl){
-  $("msg").textContent="Sending...";
+  $("msg").textContent="Sending to the server...";
   const r=await fetch("/api/room_photo",{method:"POST",body:JSON.stringify({room:$("room").value,kind,image:dataUrl})});
   const d=await r.json();
-  if(!r.ok)return $("msg").textContent=d.error||"Error";
-  const t={reference_saved:"Before photo saved. Now leave the item in the room and take the AFTER photo.",
+  if(!r.ok){$("msg").style.background="#7a1f1f";return $("msg").textContent="NOT sent: "+(d.error||"error")}
+  const t={reference_saved:"BEFORE photo saved. Now leave the item in the room and take the AFTER photo.",
     no_change:"No new item found (light changes are ignored).",
     flagged:"New item found. The guard has an alert."}[d.status]||d.status;
-  $("msg").innerHTML=t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
+  $("dm").textContent=$("dm").textContent.replace("Uploading...","Sent.");
+  $("msg").style.background="#1f6b45";
+  $("msg").innerHTML="SENT. "+t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
 }
 $("bc").onchange=async e=>e.target.files[0]&&go("before",await fromFile(e.target.files[0]));
 $("ac").onchange=async e=>e.target.files[0]&&go("after",await fromFile(e.target.files[0]));

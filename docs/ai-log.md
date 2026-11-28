@@ -44,3 +44,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: open /phone on the phone and tap Flip camera.
 - 2026-11-28: user wanted the phone own camera app instead of an in-page camera. AI made /phone BEFORE/AFTER and guard "Take photo" open the native camera app (input capture), removed the in-page camera on /phone, updated tests.
   Human to check: tap Take photo on the phone, camera app opens, photo comes back to the page.
+- 2026-11-28: /phone status unclear ("Uploading..." stayed after the upload worked). AI added a sticky status banner (green SENT / red NOT sent), errors shown, gallery tucked into a small collapsed section.
+  Human to check: take two photos on the phone, banner at top turns green with SENT.
