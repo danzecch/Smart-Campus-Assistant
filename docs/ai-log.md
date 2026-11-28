@@ -80,3 +80,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: book Z.1.09, send the empty CSI, after the release the board screen shows taking, then photo sent.
 - 2026-11-28: user: no 2 photos, take ONE image when the room is freed and run object detection for selected objects (tablet, laptop, computer, backpack). AI: kiosk detects WATCH objects in the single photo (laptop, bag, phone, book; COCO has no tablet), removed the simulated-scenes camera and the before photo from the auto path, bridge ignores BEFORE; 201 tests.
   Human to check: put a laptop or backpack in front of the Velxio webcam, free the room, see the lost item on /admin.
+- 2026-11-28 asked: rerun live cycle. AI: found Velxio serial cuts long lines, photo now sent as 300-char chunks and rebuilt by the bridge; recompiled sketch, manual `c` gives a full photo, kiosk answers 200 no_item.
+  Human check needed: Velxio camera source is blank (1.2 KB frames), so no real object seen yet; needs an uploaded laptop/backpack photo.
