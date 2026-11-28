@@ -173,12 +173,12 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
     ov_path = lambda oid: os.path.join(root, "private", "overview-" + os.path.basename(oid) + ".jpg")  # noqa: E731
 
     def overview(before, after, box, oid):
-        """Side by side picture for the guard: before | after, a red box where the new item is. Faces are pixelated.
+        """Side by side picture for the guard: before | after, a red box where the new item is. No blurring.
         Kept only while the alert is open; deleted when the guard publishes or dismisses."""
-        a = F.blur_faces(after)
+        a = after.copy()
         sc = 800 / a.shape[1]
         a = cv2.resize(a, None, fx=sc, fy=sc)
-        b = cv2.resize(F.blur_faces(before), (a.shape[1], a.shape[0]))
+        b = cv2.resize(before, (a.shape[1], a.shape[0]))
         x, y, w, h = box
         px, py = int(a.shape[1] / BW), int(a.shape[0] / BH)
         p1 = (max(0, x * px - 12), max(0, y * py - 12))
@@ -366,7 +366,6 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     assert img is not None
                 except Exception:
                     return self._send(400, {"error": "bad image"})
-                img = F.blur_faces(img) if kind == "after" else img   # a face (or a false alarm) is pixelated, never a reason to drop the photo
                 g = cv2.GaussianBlur(cv2.cvtColor(cv2.resize(img, (BW, BH), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY), (3, 3), 0).tobytes()
                 if kind == "before":
                     phone_ref[room] = g
@@ -465,13 +464,12 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 if len(shots) > 6:
                     return self._send(400, {"error": "at most 6 images"})
                 files = []
-                for n, d in enumerate(shots):  # the guard holds the item and takes pictures: faces blurred, 480 px
+                for n, d in enumerate(shots):  # the guard holds the item and takes pictures: 480 px, not blurred
                     try:
                         img = cv2.imdecode(np.frombuffer(base64.b64decode(d.split(",", 1)[1]), np.uint8), cv2.IMREAD_COLOR)
                         assert img is not None
                     except Exception:
                         return self._send(400, {"error": "bad image"})
-                    img = F.blur_faces(img)
                     sc = 480 / max(img.shape[:2])
                     if sc < 1:
                         img = cv2.resize(img, None, fx=sc, fy=sc)
@@ -486,7 +484,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                         rec["color"] = F.dominant_color(files[0])
                 else:
                     rec["images"] = [rec["crop_path"]]
-                cat._write(rec)           # the room picture stays while the item is stored (guard-only, faces pixelated)
+                cat._write(rec)           # the room picture stays while the item is stored (guard-only, not blurred)
                 return self._send(200, {"item": rec})
             if self.path == "/api/label":  # a person names an item the camera could not name
                 if b.get("label") not in namer.LABELS:

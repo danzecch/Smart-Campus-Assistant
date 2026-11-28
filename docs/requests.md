@@ -18,3 +18,5 @@ SPEC says the full photo is deleted. For the guard to verify an alarm, the phone
 
 ## 2026-11-28 Overview now kept while the item is stored (update to the note above)
 At the guard's wish the before | after room picture (faces pixelated, red box) stays visible on the guard's "Lost items" list until the item is handed over or removed, then it is deleted; also purged after 30 days. Guard login needed. Same SPEC question as before: it is a kept room picture.
+
+- 2026-11-28 privacy: face blur removed from room camera photos, the overview and guard item photos (it hid parts of items). Still on: kiosk found-item photo. Conflicts with the SPEC privacy line "blur faces": SPEC owner decides (e.g. ceiling camera sees few faces, guard-only, photos deleted after the decision).

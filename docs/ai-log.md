@@ -56,3 +56,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: open /phone, it should be clear at a glance.
 - 2026-11-28: asked to improve the BEFORE/AFTER buttons on /phone. AI made two large step cards (1 blue BEFORE, 2 green AFTER, camera icon, check mark when sent).
   Human to check: open /phone, tap both, see the check marks.
+- 2026-11-28: user asked to remove the blurring (false patches). AI removed all blurring from room photos (/phone, overview, guard item photos); kiosk found-item photos still hide faces. Test changed to check room photos are never blurred.
+  Human to check: take a room photo with a person in view, nothing is blurred. SPEC owner: this conflicts with the privacy rule "blur faces".

@@ -79,10 +79,12 @@ def test_after_without_before_and_bad_input(base):
     assert call(base, "/api/room_photo", {"room": "K1.07", "kind": "before", "image": "junk"})[0] == 400
 
 
-def test_a_face_is_pixelated_but_never_blocks_the_alert(base, monkeypatch):
+def test_room_photos_are_never_blurred(base, monkeypatch):
     s = M["scenes"][0]
+    def boom(img):
+        raise AssertionError("room photos must not be blurred")
+    monkeypatch.setattr(F, "blur_faces", boom)
     call(base, "/api/room_photo", {"room": "K1.07", "kind": "before", "image": durl(s["base"])})
-    monkeypatch.setattr(F, "face_boxes", lambda img: [(2, 2, 30, 30)])      # even a wrong detection must not stop it
     r = call(base, "/api/room_photo", {"room": "K1.07", "kind": "after", "image": durl(s["photo"])})[1]
     assert r["status"] == "flagged" and len(alerts(base)) == 1
 
