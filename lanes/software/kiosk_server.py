@@ -110,7 +110,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
     page = open(os.path.join(HERE, "kiosk.html"), "rb").read()
     phone_page = open(os.path.join(HERE, "phone.html"), "rb").read()
     guard_page = open(os.path.join(HERE, "guard.html"), "rb").read()
-    guard_pin = os.environ.get("KIOSK_GUARD_PIN", "4711")  # demo default, set KIOSK_GUARD_PIN for a real one
+    guard_pin = os.environ.get("KIOSK_GUARD_PIN", "1234")  # demo default, set KIOSK_GUARD_PIN for a real one
     tokens, fails = set(), {"n": 0, "until": 0.0}
 
     def guard_ok(h) -> bool:
