@@ -11,7 +11,7 @@ button{cursor:pointer}button.pri{background:var(--ac);color:#06210f;border-color
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
 .card img{width:100%;cursor:zoom-in;max-height:260px;object-fit:contain;border-radius:10px;background:#000}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
-#ov{position:fixed;inset:0;background:#000e;overflow:auto;z-index:9}#ov[hidden]{display:none}#ov img{display:block;width:100vw;margin:auto;position:relative;top:50%;transform:translateY(-50%);cursor:zoom-in}#ov.z img{width:300vw;top:0;transform:none;cursor:zoom-out}
+#ov{position:fixed;inset:0;background:#000e;overflow:auto;z-index:9}#ov[hidden]{display:none}#cam{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}#cam[hidden]{display:none}#ov img{display:block;width:100vw;margin:auto;position:relative;top:50%;transform:translateY(-50%);cursor:zoom-in}#ov.z img{width:300vw;top:0;transform:none;cursor:zoom-out}
 #new{background:var(--wa);color:#2b1700;font-weight:700;border-radius:12px;padding:12px;margin:8px 0}#new[hidden]{display:none}
 label{display:block;font-size:13px;color:var(--mu);margin-top:6px}.card img.main{cursor:zoom-in}
 .mu{color:var(--mu);font-size:14px}.row{display:flex;gap:8px}.row>*{flex:1}
@@ -23,6 +23,10 @@ label{display:block;font-size:13px;color:var(--mu);margin-top:6px}.card img.main
 <datalist id="colors"></datalist>
 <div id="app" hidden><div id="new" hidden></div><div class="mu" id="stat"></div><div id="list"></div>
 <button id="out">Log out</button></div>
+<div id="cam" hidden>
+<video id="cv" autoplay playsinline muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video>
+<div id="snapmsg" class="mu" style="text-align:center"></div>
+<div class="row" style="padding:10px"><button class="pri" onclick="snap()">Snap</button><button onclick="closeCam()">Done</button></div></div>
 <div id="ov" hidden><img alt=""></div>
 <p id="err" class="mu" style="color:var(--wa)"></p>
 <script>
@@ -41,6 +45,20 @@ async function login(){
   $("err").textContent="";$("pin").value="";show(true);load();
 }
 function toDataUrl(file){return new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(file)})}
+function shrink(file){return new Promise(res=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{
+  const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;
+  c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.85))};i.src=u})}
+let camStream=null,camCb=null;
+async function openCam(cb){
+  camCb=cb;
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920}},audio:false})}
+  catch(e){$("err").textContent="Camera not available here ("+(e.name||"error")+"). Use From photos.";return}
+  $("cv").srcObject=camStream;$("cam").hidden=false;
+}
+function closeCam(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;$("cam").hidden=true}
+function snap(){const v=$("cv"),k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
+  c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext("2d").drawImage(v,0,0,c.width,c.height);camCb(c.toDataURL("image/jpeg",.85));
+  $("snapmsg").textContent="Saved. Take another or press Done."}
 const COLORS=["black","white","grey","red","blue","green","yellow","orange","brown","pink","purple","silver","gold"];
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 function zoom(src){$("ov").classList.remove("z");$("ov").querySelector("img").src=src;$("ov").hidden=false}
@@ -58,18 +76,25 @@ function build(it){
   <div><label>Colour</label><input class="f-color" list="colors" placeholder="e.g. black"></div></div>
   <label>Found on</label><input class="f-date" type="date" value="${today()}">
   <label>Note</label><textarea class="f-note" rows="2" placeholder="sticker, name tag, what is inside..."></textarea>
-  <label>Photos of the item (several allowed)</label><input class="f-files" type="file" accept="image/*" multiple>
+  <label>Photos of the item (several allowed)</label>
+  <div class="row"><button type="button" class="b-cam">Take photo</button><button type="button" class="b-pick">From photos</button></div>
+  <input class="f-files" type="file" accept="image/*" multiple hidden>
   <div class="thumbs"></div>
   <div class="row"><button class="pri">Publish</button><button>False alarm</button></div>`;
   const q=c=>d.querySelector(c);
   q(".main").onclick=()=>zoom(q(".main").src);if(q(".ovw"))q(".ovw").onclick=()=>zoom(q(".ovw").src);
-  q(".f-files").onchange=async()=>{const t=q(".thumbs");t.innerHTML="";
-    for(const f of q(".f-files").files){const u=await toDataUrl(f);const i=document.createElement("img");i.src=u;i.onclick=()=>zoom(u);t.appendChild(i)}};
-  const [pub,no]=d.querySelectorAll("button");
+  const shots=[];
+  const draw=()=>{const t=q(".thumbs");t.innerHTML="";shots.forEach((u,n)=>{const w=document.createElement("span");w.style.position="relative";
+    w.innerHTML=`<img src="${u}" alt=""><b style="position:absolute;top:-4px;right:-4px;background:var(--wa);color:#000;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;cursor:pointer">x</b>`;
+    w.querySelector("img").onclick=()=>zoom(u);w.querySelector("b").onclick=()=>{shots.splice(n,1);draw()};t.appendChild(w)})};
+  q(".b-cam").onclick=()=>openCam(u=>{shots.push(u);draw()});
+  q(".b-pick").onclick=()=>q(".f-files").click();
+  q(".f-files").onchange=async()=>{for(const f of q(".f-files").files)shots.push(await shrink(f));q(".f-files").value="";draw()};
+  const pub=d.querySelector(".row:last-child button.pri"),no=d.querySelector(".row:last-child button:not(.pri)");
   pub.onclick=async()=>{
     const body={object_id:it.object_id,label:q(".f-label").value||undefined,brand:q(".f-brand").value,color:q(".f-color").value,
       found_on:q(".f-date").value||today(),note:q(".f-note").value,images:[]};
-    for(const f of q(".f-files").files)body.images.push(await toDataUrl(f));
+    body.images=shots.slice();
     const r=await api("/api/guard/publish",body);
     $("err").textContent=r.s===200?"":"Could not publish: "+(r.j.error||r.s);load()};
   no.onclick=async()=>{await api("/api/guard/dismiss",{object_id:it.object_id});load()};

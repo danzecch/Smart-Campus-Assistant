@@ -25,3 +25,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-28: optional free public https link via Cloudflare quick tunnel (cloudflared downloaded by install_tunnel.command, started by the kiosk when present). AI tested URL parsing and /api/info; the tunnel itself cannot be tested from the sandbox (no DNS), human must run the installer on the Mac. Dependency added at the user's request.
 - 2026-11-28: phone test no longer discards a photo on a (false) face; faces are pixelated instead. Reason: Haar detector gave false alarms. 154 pass.
 - 2026-11-28: phone page opens the live camera by itself (https via tunnel) with take-photo buttons, plus gallery pickers. Camera needs https, so only through the tunnel link. AI tested page content; human must try on the phone.
+- 2026-11-28: guard page photos: live camera (Snap/Done) or pick from gallery, several photos, remove with x. Human must try on phone (https link only for the live camera).
