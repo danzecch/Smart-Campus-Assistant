@@ -1,7 +1,7 @@
 // Paste AFTER lines 1-69 of Velxio's example "seeed-round-display-clock" (up to `static RoundDisplay tft;`)
 // and add `#include "esp_camera.h"` and `#include "mbedtls/base64.h"` after `#include <SD.h>`.
 // ===== Room camera (ceiling, 0.3 MP). The board does NOT decide "empty": the server does (Wi-Fi CSI on the campus site). =====
-// The board takes the EMPTY-room photo at start (and on `b`), and the AFTER photo only when the server confirms the room is empty.
+// ONE photo only: the board takes it when the server confirms the room is empty. The server detects the objects in it.
 // In the real device the confirmation arrives over Wi-Fi/MQTT. In Velxio the bridge (velxio_bridge.js) types `c` into the serial box.
 // Serial commands: c = server confirmed "room empty, camera open"  -> take the AFTER photo and send it
 //                  b = take the BEFORE (empty room) photo           o = room occupied again (locks the camera)
@@ -61,8 +61,6 @@ void setup() {
   esp_err_t err = esp_camera_init(&c);
   Serial.print("camera init: "); Serial.println((int)err);
   Serial.println("serial: c = server confirmed empty (take AFTER photo), b = BEFORE photo, o = occupied");
-  delay(1500);
-  if (takeAndSend("BEFORE") == 1) show("empty room", "SAVED", TFT_BLUE); else Serial.println("before photo failed");
   delay(1500);
 }
 

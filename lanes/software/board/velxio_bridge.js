@@ -3,6 +3,7 @@
 //   @@ROOM <n> {json}   -> POST /api/room_state
 //   @@PHOTO <n> <jpeg base64>  -> POST /api/found   (door camera version)
 //   @@BEFORE <n> <jpeg base64> / @@AFTER <n> <jpeg base64>  -> POST /api/room_photo (room camera version, room_camera_velxio.ino)
+//   (BEFORE photos are ignored: ONE photo after the room is freed, the kiosk detects laptop / bag / phone / book in it)
 //   every 3 s asks GET /api/room_states: each time `confirm_id` goes up (booking released = room free again) it types `c`
 //   into the serial box, the confirmation the board waits for. Start the bridge BEFORE the release.
 (function (KIOSK) {
@@ -23,6 +24,7 @@
       const id = e.k + e.n;
       if (seen.has(id)) continue;
       seen.add(id);
+      if (e.k === "BEFORE") continue;   // one photo is enough now: the kiosk detects objects in the AFTER photo alone
       let r;
       if (e.k === "ROOM") r = await send("/api/room_state", JSON.parse(e.v));
       else if (e.k === "BEFORE" || e.k === "AFTER") r = await send("/api/room_photo", { room: "K1.07", kind: e.k.toLowerCase(), image: "data:image/jpeg;base64," + e.v, auto: true, source: "esp_sim" });
@@ -41,15 +43,15 @@
   }
   let lastConfirm = null;
   async function confirmTick() {
-    send("/api/device_camera", { room: "K1.07" });   // tells the kiosk: this board is the camera, do not simulate it there
+    send("/api/device_camera", { room: "K1.07" });   // tells the kiosk: this board is the camera
     try {
       const st = (await (await fetch(KIOSK + "/api/room_states")).json()).rooms["K1.07"];
       if (!st) return;
       if (lastConfirm === null) { lastConfirm = st.confirm_id || 0; return; }   // what happened before the bridge started is not replayed
-      if (st.state === "empty" && st.camera === "open" && (st.confirm_id || 0) > lastConfirm) {
-        lastConfirm = st.confirm_id;    // the server confirmed "room is free": the board takes the picture (types c)
+      if ((st.confirm_id || 0) > lastConfirm) {   // the server decided "room is free" (booking released): the board takes ONE picture
+        lastConfirm = st.confirm_id;
         log.push({ id: "confirm", r: String(typeSerial("c")) });
-      } else if (st.state === "occupied") typeSerial("o");
+      }
     } catch (e) { log.push({ id: "err", r: String(e) }); }
   }
   const t = setInterval(tick, 1500), t2 = setInterval(confirmTick, 3000);

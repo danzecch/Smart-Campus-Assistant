@@ -78,3 +78,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: /admin shows "board online" and the presence score moves after "CSI recording" buttons.
 - 2026-11-28: user: take the picture when the room is freed and send it. AI: kiosk watches campus events, a booking release confirms "free" (ESP bridge types c, board takes the AFTER photo, server gets it), fallback simulated camera; 2 new tests.
   Human to check: book Z.1.09, send the empty CSI, after the release the board screen shows taking, then photo sent.
+- 2026-11-28: user: no 2 photos, take ONE image when the room is freed and run object detection for selected objects (tablet, laptop, computer, backpack). AI: kiosk detects WATCH objects in the single photo (laptop, bag, phone, book; COCO has no tablet), removed the simulated-scenes camera and the before photo from the auto path, bridge ignores BEFORE; 201 tests.
+  Human to check: put a laptop or backpack in front of the Velxio webcam, free the room, see the lost item on /admin.

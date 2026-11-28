@@ -66,3 +66,9 @@
 
 ## Booking released -> picture (Sat 21:40)
 - The kiosk watches the booking website's event feed (GET /api/events/recent, server side). A "ghost" event (booking released, room free again) for a mapped room makes the room "empty, camera open" with `confirm_id` +1. The ESP32 bridge types `c` when `confirm_id` goes up and the board takes the AFTER photo and sends it. No board connected: the kiosk's SIMULATED camera scans instead. Old events from before startup are ignored. 200 tests (test_tunnel is flaky on DNS, passes alone).
+
+## ONE photo, object detection (Sat 21:50) - replaces the before/after comparison for the room camera
+- The room board takes ONE photo when the server says the room is free (booking released, or camera gate open). The kiosk runs the detector (YOLOv8n) on that single photo and keeps only the watched objects: laptop, backpack/handbag/suitcase (label bag), cell phone, book (WATCH in kiosk_server.py). COCO has NO "tablet": a tablet is detected as laptop, phone or book, if at all. A person in the photo throws the photo away. Items wait (booker emailed), guard only at end of day.
+- The kiosk's own simulated camera is gone: the camera is the ESP32 in Velxio (its webcam) or POST /api/auto_scan {room, image}.
+- NOT measured: how well YOLOv8n finds a laptop or backpack in the real room photo. COCO128 has no clean test photo of them, so the tests use a fake detector. Needs 3 real photos (laptop on a table, backpack on a chair, phone) to measure.
+- The phone page (/phone) still uses before/after. 201 tests.
