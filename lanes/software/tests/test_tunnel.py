@@ -1,0 +1,26 @@
+"""Free public link through a Cloudflare quick tunnel: URL parsing and the /api/info answer."""
+import json
+import threading
+import urllib.request
+
+import kiosk_server as K
+
+
+def test_parse_tunnel_url_from_cloudflared_output():
+    line = "2026-11-28T01:10:00Z INF |  https://quiet-river-1234.trycloudflare.com                          |"
+    assert K.parse_tunnel_url(line) == "https://quiet-river-1234.trycloudflare.com"
+    assert K.parse_tunnel_url("INF Requesting new quick Tunnel on trycloudflare.com...") is None
+    assert K.parse_tunnel_url("https://api.trycloudflare.com/tunnel") is None      # the API host is not the tunnel
+
+
+def test_info_reports_the_tunnel_url(tmp_path, monkeypatch):
+    monkeypatch.setitem(K.TUNNEL, "url", "https://abc-def.trycloudflare.com")
+    srv = K.make_server(str(tmp_path), port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    d = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/api/info").read())
+    srv.shutdown()
+    assert d["tunnel_url"] == "https://abc-def.trycloudflare.com"
+
+
+def test_no_binary_means_no_tunnel(tmp_path):
+    assert K.start_tunnel(8080, str(tmp_path / "missing")) is None

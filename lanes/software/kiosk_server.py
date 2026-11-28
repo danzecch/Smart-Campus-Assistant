@@ -45,6 +45,46 @@ def cloud_key():
     return os.environ.get("ANTHROPIC_API_KEY") if os.environ.get("KIOSK_ALLOW_CLOUD") == "1" else None
 
 
+TUNNEL = {"url": None}   # public https link while a Cloudflare quick tunnel runs
+TUNNEL_BIN = os.path.join(HERE, ".tools", "cloudflared")
+
+
+def parse_tunnel_url(line: str):
+    import re
+    m = re.search(r"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com", line)
+    return m.group(0) if m else None
+
+
+def start_tunnel(port: int, binary: str = TUNNEL_BIN):
+    """Optional: only when .tools/cloudflared exists (install_tunnel.command puts it there). Free, no account.
+    Everything still runs on this computer; the tunnel only forwards web requests to it."""
+    import atexit
+    import signal
+    import subprocess
+    import threading
+    if not os.path.isfile(binary):
+        return None
+    pidf = binary + ".pid"
+    try:  # a tunnel left over from the last start
+        os.kill(int(open(pidf).read()), signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+    p = subprocess.Popen([binary, "tunnel", "--no-autoupdate", "--url", f"http://localhost:{port}"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    open(pidf, "w").write(str(p.pid))
+    atexit.register(p.terminate)
+    signal.signal(signal.SIGTERM, lambda *a: (p.terminate(), os._exit(0)))
+
+    def read():
+        for line in p.stderr:
+            u = parse_tunnel_url(line)
+            if u:
+                TUNNEL["url"] = u
+                print("public link:", u, flush=True)
+    threading.Thread(target=read, daemon=True).start()
+    return p
+
+
 def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
     cat = F.Catalog(root)
     det = detector or L.OnnxDetector()
@@ -173,7 +213,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     c = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); c.connect(("10.255.255.255", 1)); ip = c.getsockname()[0]; c.close()
                 except OSError:
                     ip = None
-                return self._send(200, {"lan_ip": ip, "port": self.server.server_address[1]})
+                return self._send(200, {"lan_ip": ip, "port": self.server.server_address[1], "tunnel_url": TUNNEL["url"]})
             if u.path == "/phone":
                 return self._send(200, phone_page, "text/html; charset=utf-8")
             if u.path == "/guard":
@@ -371,6 +411,7 @@ if __name__ == "__main__":
         import seed
         seed.seed(root)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+    start_tunnel(port)
     srv = make_server(root, port, host=os.environ.get("KIOSK_HOST", "127.0.0.1"))  # KIOSK_HOST=0.0.0.0 lets a phone in
     print(f"kiosk on http://localhost:{port}  guard page /guard  (data in {root})")
     srv.serve_forever()

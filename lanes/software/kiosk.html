@@ -95,7 +95,7 @@ $("save").onclick=async()=>{$("fmsg").textContent="Saving...";const r=await fetc
  if(r.ok){$("fmsg").innerHTML=`<span class="ok">Saved. Thank you! Please hand the item in at the desk.</span><div class="grid">${card({item:d.item})}</div>`.replace(/<button[^>]*claim[^>]*>This is mine<\/button>/,"")}
  else $("fmsg").innerHTML=`<span class="warn">${"We could not see an item. Hold it in front of the camera and try again."}</span>`}
 
-fetch("/api/info").then(r=>r.json()).then(d=>{if(d.lan_ip)$("lan").innerHTML="Phone camera: <b>http://"+d.lan_ip+":"+d.port+"/phone</b> · Guard: <b>http://"+d.lan_ip+":"+d.port+"/guard</b>"}).catch(()=>{});
+const lanInfo=()=>fetch("/api/info").then(r=>r.json()).then(d=>{if(d.tunnel_url)$("lan").innerHTML="Public (any network, https): Phone camera <b>"+d.tunnel_url+"/phone</b> · Guard <b>"+d.tunnel_url+"/guard</b>";else if(d.lan_ip)$("lan").innerHTML="Phone camera: <b>http://"+d.lan_ip+":"+d.port+"/phone</b> · Guard: <b>http://"+d.lan_ip+":"+d.port+"/guard</b>"}).catch(()=>{});lanInfo();setInterval(lanInfo,10000);
 const seen=new Set();let first=true;
 async function poll(){try{
  const rs=(await (await fetch("/api/room_states")).json()).rooms;
