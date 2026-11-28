@@ -377,3 +377,13 @@ def test_picture_waits_until_the_released_mail_is_sent(kiosk, campus):
     assert confirm_id(kiosk) == 0                      # mail still going out: no picture yet
     campus[1]["mail"]["status"] = "sent"
     assert wait(lambda: confirm_id(kiosk) == 1)        # mail sent: picture now
+
+
+def test_weak_bag_guess_is_ignored_but_a_sure_one_counts(tmp_path, monkeypatch, campus):
+    srv, base = make(tmp_path, monkeypatch, campus[0], [Detection("handbag", 0.48, (10, 10, 200, 200))])
+    srv2, base2 = make(tmp_path / "b", monkeypatch, campus[0], [Detection("backpack", 0.72, (10, 10, 200, 200))]) if (tmp_path / "b").mkdir() is None else (None, None)
+    try:
+        assert scan(base)[1]["status"] == "no_item"
+        assert scan(base2)[1]["items"][0]["label"] == "bag"
+    finally:
+        srv.shutdown(); srv2.shutdown()

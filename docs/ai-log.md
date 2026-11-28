@@ -94,3 +94,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: cycle again, photo must be taken right after the release.
 - 2026-11-29 asked: photo only after the "released" mail is sent. AI: kiosk waits (max 30 s, KIOSK_MAIL_WAIT_S) until the newest "was released" mail in campus is no longer "sending", then asks for the picture; not-sendable mails count as done; 28 tests pass.
   Human check: cycle once, the picture must come after the released mail.
+- 2026-11-29 asked: why is it always "bag". AI: the label is the detector's own guess: a basketball cut by the top frame edge scored handbag 0.46-0.49 and no sports_ball at all; bags now need 0.60. 29 tests pass.
+  Human check: keep the ball fully inside the picture.

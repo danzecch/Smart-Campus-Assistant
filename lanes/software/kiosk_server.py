@@ -43,6 +43,7 @@ WATCH = {"laptop": "laptop", "backpack": "bag", "handbag": "bag", "suitcase": "b
          "bottle": "bottle", "cup": "cup", "wine_glass": "cup", "keyboard": "keyboard", "mouse": "mouse", "remote": "remote",
          "scissors": "scissors", "teddy_bear": "teddy bear", "tie": "tie", "sports_ball": "ball"}
 WATCH_MIN_CONF = 0.45   # 0.35 let a desk "keyboard 0.35" through next to a real basketball (0.92)
+MIN_CONF = {"handbag": 0.60, "backpack": 0.60, "suitcase": 0.60}   # bags are the detector's favourite wrong guess (a ball cut by the frame edge = handbag 0.48)
 BOOT = secrets.token_hex(4)   # new on every kiosk start: a bridge that sees it change knows confirm_id counting started over
 
 
@@ -325,7 +326,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
         if any(d.name == "person" and d.conf >= 0.30 for d in dets):
             return {"status": "person_in_photo", "photo_deleted": True, "items": []}
         found = []
-        for d in sorted((d for d in dets if d.name in WATCH and d.conf >= WATCH_MIN_CONF), key=lambda d: -d.conf):
+        for d in sorted((d for d in dets if d.name in WATCH and d.conf >= MIN_CONF.get(d.name, WATCH_MIN_CONF)), key=lambda d: -d.conf):
             # one object can come as 2 boxes (open umbrella): drop a box when it mostly sits inside a stronger box of the same kind
             if any(WATCH[d.name] == WATCH[k.name] and _inside(d.box, k.box) for k in found):
                 continue
