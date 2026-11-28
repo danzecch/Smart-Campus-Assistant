@@ -17,6 +17,7 @@ img{max-width:100%;border-radius:10px;margin-top:8px}
 <select id="room"><option>K1.07</option><option>K1.03</option><option>K1.05</option></select>
 <video id="v" autoplay playsinline muted style="width:100%;border-radius:12px;background:#000;display:none"></video>
 <div id="camerr" class="mu"></div>
+<canvas id="dc" style="display:none;width:100%;border-radius:12px;background:#000;margin-top:8px"></canvas><div id="dm" class="mu"></div>
 <button class="btn" id="tb">1. Take BEFORE photo (empty room)</button>
 <button class="btn pri" id="ta">2. Take AFTER photo (item left)</button>
 <p class="mu">Or pick a photo from your gallery:</p>
@@ -32,11 +33,28 @@ async function startCam(){
     $("v").srcObject=s;$("v").style.display="block";live=true;$("camerr").textContent="";
   }catch(e){$("camerr").textContent="Camera not available here ("+(e.name||"error")+"). Use the gallery buttons below.";$("tb").disabled=$("ta").disabled=true}
 }
-function fromVideo(){const v=$("v"),s=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
-  c.width=v.videoWidth*s;c.height=v.videoHeight*s;c.getContext("2d").drawImage(v,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.85)}
-function small(file){return new Promise(res=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{
-  const s=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;
-  c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.85))};i.src=u})}
+const MP=0.3;   // simulated board camera: about VGA (640x480), like the real XIAO ESP32-S3 Sense
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function fromVideo(){const v=$("v"),c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);return c}
+function fromFile(file){return new Promise(res=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{
+  const c=document.createElement("canvas");c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext("2d").drawImage(i,0,0);URL.revokeObjectURL(u);res(c)};i.src=u})}
+function halve(src,tw,th){let cur=src,w=src.width,h=src.height;
+  while(w/2>=tw&&h/2>=th){const c=document.createElement("canvas");c.width=w=Math.floor(w/2);c.height=h=Math.floor(h/2);const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(cur,0,0,w,h);cur=c}
+  const f=document.createElement("canvas");f.width=tw;f.height=th;const x=f.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(cur,0,0,tw,th);return f}
+async function shrink(src,kind){   // shows the downscale step by step, returns the small JPEG
+  const W=src.width,H=src.height,s=Math.min(1,Math.sqrt(MP*1e6/(W*H))),tw=Math.round(W*s),th=Math.round(H*s);
+  const dc=$("dc"),x=dc.getContext("2d"),sm=document.createElement("canvas"),sx=sm.getContext("2d");
+  dc.width=640;dc.height=Math.round(640*H/W);dc.style.display="block";
+  const show=(w,h,c)=>{if(!c){sm.width=w;sm.height=h;sx.imageSmoothingQuality="high";sx.drawImage(src,0,0,w,h);c=sm}
+    x.imageSmoothingEnabled=false;x.drawImage(c,0,0,dc.width,dc.height);
+    $("dm").textContent=kind.toUpperCase()+": "+w+"x"+h+" = "+(w*h/1e6).toFixed(2)+" MP"};
+  show(W,H);await wait(600);
+  const n=24,ls=Math.log(s);
+  for(let i=1;i<=n;i++){const t=i/n,e=t*t*(3-2*t),r=Math.exp(ls*e);show(Math.max(tw,Math.round(W*r)),Math.max(th,Math.round(H*r)));await wait(50)}
+  const f=halve(src,tw,th);show(tw,th,f);
+  $("dm").textContent=kind.toUpperCase()+": "+W+"x"+H+" -> "+tw+"x"+th+" ("+(tw*th/1e6).toFixed(2)+" MP). Uploading...";
+  await wait(500);return f.toDataURL("image/jpeg",.9)}
+async function go(kind,src){return send(kind,await shrink(src,kind))}
 async function send(kind,dataUrl){
   $("msg").textContent="Sending...";
   const r=await fetch("/api/room_photo",{method:"POST",body:JSON.stringify({room:$("room").value,kind,image:dataUrl})});
@@ -47,8 +65,8 @@ async function send(kind,dataUrl){
     flagged:"New item found. The guard has an alert."}[d.status]||d.status;
   $("msg").innerHTML=t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
 }
-$("tb").onclick=()=>live&&send("before",fromVideo());$("ta").onclick=()=>live&&send("after",fromVideo());
-$("b").onchange=async e=>e.target.files[0]&&send("before",await small(e.target.files[0]));
-$("a").onchange=async e=>e.target.files[0]&&send("after",await small(e.target.files[0]));
+$("tb").onclick=()=>live&&go("before",fromVideo());$("ta").onclick=()=>live&&go("after",fromVideo());
+$("b").onchange=async e=>e.target.files[0]&&go("before",await fromFile(e.target.files[0]));
+$("a").onchange=async e=>e.target.files[0]&&go("after",await fromFile(e.target.files[0]));
 startCam();
 </script></main></body></html>
