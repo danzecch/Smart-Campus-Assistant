@@ -3,8 +3,8 @@
 //   @@ROOM <n> {json}   -> POST /api/room_state
 //   @@PHOTO <n> <jpeg base64>  -> POST /api/found   (door camera version)
 //   @@BEFORE <n> <jpeg base64> / @@AFTER <n> <jpeg base64>  -> POST /api/room_photo (room camera version, room_camera_velxio.ino)
-//   every 3 s asks GET /api/room_states: when the server says K1.07 is empty and the camera open, types `c` into the serial box
-//   (= the confirmation the board waits for, once per empty period). NOT tested live yet.
+//   every 3 s asks GET /api/room_states: each time `confirm_id` goes up (booking released = room free again) it types `c`
+//   into the serial box, the confirmation the board waits for. Start the bridge BEFORE the release.
 (function (KIOSK) {
   if (window.__bridge) window.__bridge.stop();
   const seen = new Set();
@@ -39,15 +39,18 @@
     for (const t of ["keydown", "keypress", "keyup"]) box.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
     return true;
   }
-  let confirmedPeriod = false;
+  let lastConfirm = null;
   async function confirmTick() {
     send("/api/device_camera", { room: "K1.07" });   // tells the kiosk: this board is the camera, do not simulate it there
     try {
       const st = (await (await fetch(KIOSK + "/api/room_states")).json()).rooms["K1.07"];
-      if (st && st.state === "empty" && st.camera === "open") {
-        if (!confirmedPeriod) { confirmedPeriod = typeSerial("c"); console.log("[bridge] server says empty -> c", confirmedPeriod); }
-      } else if (st && st.state === "occupied") { if (confirmedPeriod) typeSerial("o"); confirmedPeriod = false; }
-    } catch (e) { /* kiosk not reachable */ }
+      if (!st) return;
+      if (lastConfirm === null) { lastConfirm = st.confirm_id || 0; return; }   // what happened before the bridge started is not replayed
+      if (st.state === "empty" && st.camera === "open" && (st.confirm_id || 0) > lastConfirm) {
+        lastConfirm = st.confirm_id;    // the server confirmed "room is free": the board takes the picture (types c)
+        log.push({ id: "confirm", r: String(typeSerial("c")) });
+      } else if (st.state === "occupied") typeSerial("o");
+    } catch (e) { log.push({ id: "err", r: String(e) }); }
   }
   const t = setInterval(tick, 1500), t2 = setInterval(confirmTick, 3000);
   window.__bridge = { stop: () => { clearInterval(t); clearInterval(t2); }, log, seen, scan };

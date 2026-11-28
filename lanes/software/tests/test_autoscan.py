@@ -13,7 +13,8 @@ from test_guard import call, login
 
 @pytest.fixture
 def campus():
-    st = {"posts": [], "lost": {}}   # lost: campus id -> status
+    st = {"posts": [], "lost": {}, "last_id": 3,
+          "events": [{"id": 3, "room_id": "z-1-09", "kind": "ghost", "message": "old release from before the kiosk started"}]}
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -27,6 +28,10 @@ def campus():
             self.send_response(200); self.end_headers(); self.wfile.write(json.dumps({"ok": True, "id": cid}).encode())
 
         def do_GET(self):
+            if self.path.startswith("/api/events/recent"):
+                body = json.dumps({"last_id": st["last_id"], "events": st["events"][::-1][:10]}).encode()
+                self.send_response(200); self.end_headers(); self.wfile.write(body)
+                return
             body = json.dumps([{"id": i, "status": s} for i, s in st["lost"].items()]).encode()
             self.send_response(200); self.end_headers(); self.wfile.write(body)
 
@@ -42,6 +47,7 @@ def kiosk(tmp_path, monkeypatch, campus):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("CAMPUS_URL", campus[0])
     monkeypatch.setenv("CAMPUS_ROOM_MAP", "K1.07=z-1-09")
+    monkeypatch.setenv("KIOSK_POLL_S", "0.2")
     srv = K.make_server(str(tmp_path), port=0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"
@@ -184,3 +190,28 @@ def test_photo_without_auto_flag_still_alerts_guard_at_once(kiosk, campus):
     call(kiosk, "/api/room_photo", {"room": "K1.07", "kind": "before", "image": durl("base_cup_0.jpg")})
     call(kiosk, "/api/room_photo", {"room": "K1.07", "kind": "after", "image": durl("scene_cup_0.jpg")})
     assert len(alerts(kiosk)) >= 1 and campus[1]["posts"] == []
+
+
+def release(campus, room="z-1-09"):
+    campus["last_id"] += 1
+    campus["events"].append({"id": campus["last_id"], "room_id": room, "kind": "ghost", "message": "Ghost booking released"})
+
+
+def test_booking_released_takes_the_picture_and_sends_it(kiosk, campus):
+    time.sleep(1.2)                                  # the old release from before startup was ignored
+    assert campus[1]["posts"] == []
+    release(campus[1])
+    assert wait(lambda: len(campus[1]["posts"]) >= 1)  # no board connected: the kiosk's simulated camera scans
+
+
+def test_booking_released_tells_the_esp_to_take_the_picture(kiosk, campus):
+    call(kiosk, "/api/device_camera", {"room": "K1.07"})
+    time.sleep(1.2)                                  # let the kiosk look at the feed once
+    n0 = call(kiosk, "/api/room_states")[1]["rooms"].get("K1.07", {}).get("confirm_id", 0)
+    release(campus[1])
+    assert wait(lambda: call(kiosk, "/api/room_states")[1]["rooms"].get("K1.07", {}).get("confirm_id", 0) > n0)
+    st = call(kiosk, "/api/room_states")[1]["rooms"]["K1.07"]
+    assert st["state"] == "empty" and st["camera"] == "open"
+    assert campus[1]["posts"] == []                  # the board does the scan, not the kiosk simulation
+    release(campus[1])                               # next release: new confirmation
+    assert wait(lambda: call(kiosk, "/api/room_states")[1]["rooms"]["K1.07"]["confirm_id"] > n0 + 1)

@@ -76,3 +76,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: watch the screen go waiting -> taking -> photo sent; decide on camera steadiness or threshold.
 - 2026-11-28: user said the CSI data does not work. Cause: /admin showed "board offline", no board answers the MQTT CSI stream. AI added start_csi_board.command (runs the teammate's stand-in board with the topic from .env) and started it.
   Human to check: /admin shows "board online" and the presence score moves after "CSI recording" buttons.
+- 2026-11-28: user: take the picture when the room is freed and send it. AI: kiosk watches campus events, a booking release confirms "free" (ESP bridge types c, board takes the AFTER photo, server gets it), fallback simulated camera; 2 new tests.
+  Human to check: book Z.1.09, send the empty CSI, after the release the board screen shows taking, then photo sent.

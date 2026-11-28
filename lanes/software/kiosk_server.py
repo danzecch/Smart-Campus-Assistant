@@ -316,6 +316,41 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 to_guard += 1
         return {"to_guard": to_guard, "claimed": claimed}
 
+    confirm = {}   # room -> counter that goes up each time the server confirms "empty, take the picture" (the board waits for it)
+
+    def device_recent(room):
+        return time.time() - device_cam.get(room, 0) <= 60
+
+    def room_freed(room):
+        """A booking was released (nobody there): the room is free again, take the picture now and send it."""
+        confirm[room] = confirm.get(room, 0) + 1
+        scanned.add(room)
+        rooms[room] = dict(rooms.get(room, {}), room_id=room, state="empty", camera="open", freed=True, source="sim")
+        if not device_recent(room):    # no board connected: the kiosk's SIMULATED camera takes the picture
+            threading.Thread(target=auto_scan, args=(room,), daemon=True).start()
+
+    def watch_campus():
+        """Ask the booking website what happened (server side, so no browser CORS problem): a 'ghost' event = booking released."""
+        last, rmap_inv = None, {}
+        while True:
+            time.sleep(float(os.environ.get("KIOSK_POLL_S", "3")))
+            base = campus_base()
+            if not base:
+                continue
+            try:
+                import urllib.request
+                d = json.loads(urllib.request.urlopen(f"{base}/api/events/recent?after={last or 0}", timeout=3).read())
+                rmap_inv = {v: k for k, v in (p.strip().split("=", 1) for p in os.environ.get("CAMPUS_ROOM_MAP", "K1.07=z-1-09").split(",") if "=" in p)}
+                if last is not None:      # the first look only remembers where the feed is: old events are not replayed
+                    for ev in sorted(d.get("events", []), key=lambda e: e["id"]):
+                        if ev.get("kind") == "ghost" and ev.get("room_id") in rmap_inv and ev["id"] > last:
+                            room_freed(rmap_inv[ev["room_id"]])
+                last = d.get("last_id", last or 0)
+            except Exception:  # noqa: BLE001 - website down: try again
+                pass
+
+    threading.Thread(target=watch_campus, daemon=True).start()
+
     if port:   # daily end-of-day check (KIOSK_END_OF_DAY=HH:MM, default 18:00)
         def daily():
             last = None
@@ -429,7 +464,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 res = F.search(cat.items(), one("q") or "", room=one("room"), lost_on=one("lost_on"))
                 return self._send(200, {"results": res})
             if u.path == "/api/room_states":
-                return self._send(200, {"rooms": rooms})
+                return self._send(200, {"rooms": {r: dict(v, confirm_id=confirm.get(r, 0)) for r, v in rooms.items()}})
             if u.path.startswith("/crops/"):
                 name = os.path.basename(u.path)
                 p = os.path.join(root, "crops", name)
