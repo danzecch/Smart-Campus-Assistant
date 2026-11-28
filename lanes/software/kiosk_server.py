@@ -41,6 +41,13 @@ import board_logic as BL  # noqa: E402
 # as laptop, cell_phone or book, so those are watched too. Everything else in the photo is ignored.
 WATCH = {"laptop": "laptop", "backpack": "bag", "handbag": "bag", "suitcase": "bag", "cell_phone": "phone", "book": "book", "umbrella": "umbrella"}
 WATCH_MIN_CONF = 0.35
+
+
+def _inside(a, b):
+    """share of box a that lies inside box b (>= 0.6 -> same object)"""
+    w = min(a[2], b[2]) - max(a[0], b[0]); h = min(a[3], b[3]) - max(a[1], b[1])
+    area = max(1.0, (a[2] - a[0]) * (a[3] - a[1]))
+    return w > 0 and h > 0 and w * h / area >= 0.6
 BW, BH = 160, 120   # grayscale size the board logic works on (same as board_sim)
 
 
@@ -300,7 +307,13 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 json.dump([{"name": d.name, "conf": round(float(d.conf), 2)} for d in dets], fh)
         if any(d.name == "person" and d.conf >= 0.30 for d in dets):
             return {"status": "person_in_photo", "photo_deleted": True, "items": []}
-        found = sorted((d for d in dets if d.name in WATCH and d.conf >= WATCH_MIN_CONF), key=lambda d: -d.conf)[:BL.MAX_ITEMS]
+        found = []
+        for d in sorted((d for d in dets if d.name in WATCH and d.conf >= WATCH_MIN_CONF), key=lambda d: -d.conf):
+            # one object can come as 2 boxes (open umbrella): drop a box when it mostly sits inside a stronger box of the same kind
+            if any(WATCH[d.name] == WATCH[k.name] and _inside(d.box, k.box) for k in found):
+                continue
+            found.append(d)
+        found = found[:BL.MAX_ITEMS]
         items = []
         for d in found:
             x1, y1, x2, y2 = (max(0, int(v)) for v in d.box)

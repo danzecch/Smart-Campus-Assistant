@@ -284,3 +284,14 @@ def test_umbrella_is_a_watched_item(tmp_path, monkeypatch, campus):
         assert r["status"] == "flagged" and r["items"][0]["label"] == "umbrella"
     finally:
         srv.shutdown()
+
+
+def test_two_boxes_on_one_object_are_one_item(tmp_path, monkeypatch, campus):
+    dets = [Detection("umbrella", 0.42, (100, 100, 300, 300)), Detection("umbrella", 0.38, (120, 110, 280, 290)),
+            Detection("umbrella", 0.40, (400, 100, 500, 200))]
+    srv, base = make(tmp_path, monkeypatch, campus[0], dets)
+    try:
+        st, r = scan(base)
+        assert [i["confidence"] for i in r["items"]] == [0.42, 0.4]   # the inner box is dropped, the far one stays
+    finally:
+        srv.shutdown()
