@@ -5,7 +5,7 @@
 // In the real device the confirmation arrives over Wi-Fi/MQTT. In Velxio the bridge (velxio_bridge.js) types `c` into the serial box.
 // Serial commands: c = server confirmed "room empty, camera open"  -> take the AFTER photo and send it
 //                  b = take the BEFORE (empty room) photo           o = room occupied again (locks the camera)
-// Photos leave as base64 lines: @@BEFORE n ... / @@AFTER n ...  (the server finds the left items; nothing is kept on the board)
+// Photos leave as short base64 lines: @@AFTER <seq> <i>/<total> <chunk> (the bridge puts them together)  (the server finds the left items; nothing is kept on the board)
 #define TFT_BL PIN_BL
 bool confirmed = false;
 int seq = 0, lastShown = -1;
@@ -35,7 +35,13 @@ int takeAndSend(const char* kind) {
   char* out = (char*)malloc(need + 1);
   mbedtls_base64_encode((unsigned char*)out, need, &need, fb->buf, fb->len);
   out[need] = 0;
-  Serial.print("@@"); Serial.print(kind); Serial.print(" "); Serial.print(++seq); Serial.print(" "); Serial.println(out);
+  // short lines (300 chars each): "@@AFTER <seq> <i>/<total> <chunk>" - long serial lines get cut off in Velxio's monitor
+  const int CH = 300; int total = (need + CH - 1) / CH; ++seq;
+  for (int i = 0; i < total; i++) {
+    Serial.print("@@"); Serial.print(kind); Serial.print(" "); Serial.print(seq); Serial.print(" "); Serial.print(i + 1); Serial.print("/"); Serial.print(total); Serial.print(" ");
+    for (int k = i * CH; k < (i + 1) * CH && k < (int)need; k++) Serial.write(out[k]);
+    Serial.println();
+  }
   Serial.print(kind); Serial.print(" photo taken, jpeg bytes="); Serial.println((int)fb->len);
   free(out);
   esp_camera_fb_return(fb);  // nothing is kept on the board
