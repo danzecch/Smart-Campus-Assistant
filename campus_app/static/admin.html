@@ -39,14 +39,6 @@
       <div class="muted small">CSI replay: recorded Wi-Fi CSI streamed to the board over MQTT (2-s windows, 49 subcarrier groups). The board decides on its own.</div>
       <div class="bigbtns" id="scen"></div>
       <div class="small muted" style="margin-top:6px">Session: <span id="scenAlt"></span></div>
-      <label>Upload a test lost item (photo crop)</label>
-      <form id="lostForm" class="row">
-        <select id="lRoom" style="width:auto"></select>
-        <input id="lLabel" placeholder="label, e.g. umbrella" style="width:150px">
-        <input id="lFile" type="file" accept=".jpg,.jpeg,.png" required style="width:200px">
-        <button class="btn sm primary">Upload</button>
-      </form>
-      <div class="muted small" style="margin-top:4px">The person who booked the room last gets an email with the photo.</div>
       <label>Send a test email</label>
       <form id="mailForm" class="row"><input id="mTo" type="email" placeholder="you@example.org" style="width:240px" required>
         <button class="btn sm">Send test</button><span class="small" id="mRes"></span></form>
@@ -133,9 +125,8 @@ async function load() {
         `<option ${s === l.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
       <td class="small">${esc(l.claimed_by || "")}</td></tr>`).join("");
 
-  if (!$("#lRoom").options.length) {
+  if (!$("#doors").innerHTML.trim()) {
     const rooms = await api("/api/rooms");
-    $("#lRoom").innerHTML = rooms.map(s => `<option value="${s.room.id}" ${s.room.sensor ? "selected" : ""}>${esc(s.room.name)}</option>`).join("");
     $("#doors").innerHTML = rooms.map(s => `<a class="btn sm" href="/display/${s.room.id}" target="_blank">${esc(s.room.name)}</a>`).join("");
   }
 }
@@ -152,12 +143,6 @@ $("#boardRoom").onchange = async e => {
 async function scen(name) { await A("/api/admin/scenario", {method: "POST", body: JSON.stringify({name})}); load(); }
 async function cancelB(id) { if (confirm("Cancel this booking?")) { await A(`/api/admin/bookings/${id}/cancel`, {method: "POST"}); load(); } }
 async function lostStatus(id, status) { await A(`/api/admin/lost/${id}/status`, {method: "POST", body: JSON.stringify({status})}); }
-$("#lostForm").onsubmit = async e => {
-  e.preventDefault();
-  const fd = new FormData(); fd.append("room", $("#lRoom").value); fd.append("label", $("#lLabel").value); fd.append("image", $("#lFile").files[0]);
-  const r = await fetch("/api/lost-items", {method: "POST", body: fd});
-  if (!r.ok) alert("Upload failed: " + (await r.text())); else { $("#lostForm").reset(); load(); }
-};
 $("#mailForm").onsubmit = async e => {
   e.preventDefault();
   try { await A("/api/admin/test-email", {method: "POST", body: JSON.stringify({to: $("#mTo").value})}); $("#mRes").textContent = "queued – see outbox"; load(); }
@@ -168,4 +153,5 @@ const chart = () => drawSensorChart($("#chart"), 4);
 chart(); setInterval(chart, 2000);
 startToasts();
 </script>
+<script src="http://localhost:8080/admin_toasts.js"></script>
 </body></html>

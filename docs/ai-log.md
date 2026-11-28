@@ -96,3 +96,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: cycle once, the picture must come after the released mail.
 - 2026-11-29 asked: why is it always "bag". AI: the label is the detector's own guess: a basketball cut by the top frame edge scored handbag 0.46-0.49 and no sports_ball at all; bags now need 0.60. 29 tests pass.
   Human check: keep the ball fully inside the picture.
+- 2026-11-29 asked: remove "upload test lost item" from the admin page. AI: removed the form and its script, added the pop-up script line (campus_app/static/admin.html is Nebi's file: edited on Daniele's request, Nebi must pull). JS syntax checked, campus tests pass.
+  Human check: reload /admin, the upload box is gone, pop-ups still show.
