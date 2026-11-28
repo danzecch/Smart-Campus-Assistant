@@ -210,6 +210,8 @@ def test_old_id_photos_are_purged(tmp_path):
     os.makedirs(tmp_path / "private")
     old, new = tmp_path / "private" / "id-old.jpg", tmp_path / "private" / "id-new.jpg"
     old.write_bytes(b"x"), new.write_bytes(b"x")
+    ov = tmp_path / "private" / "overview-old.jpg"
+    ov.write_bytes(b"x"), os.utime(ov, (time.time() - 40 * 86400,) * 2)
     os.utime(old, (time.time() - 40 * 86400,) * 2)
     K.purge_id_photos(str(tmp_path), days=30)
-    assert not old.exists() and new.exists()
+    assert not old.exists() and new.exists() and not ov.exists()

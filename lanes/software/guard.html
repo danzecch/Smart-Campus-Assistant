@@ -137,11 +137,12 @@ function renderItems(){
     const old=tab==="stored"&&it.age_days>=30;
     d.innerHTML=`<div class="row" style="align-items:flex-start"><img class="main" src="/${it.crop_path}" alt="" style="max-height:110px;flex:0 0 38%"><div style="flex:1">
       <b>${esc(it.label||"item")}</b> ${it.brand?esc(it.brand):""} <span class="mu">${esc(it.color||"")}</span><br>
-      <span class="mu">${esc(it.room_id)} · found ${esc((it.first_seen||"").slice(0,10))}</span><br>
+      <b>Room ${esc(it.room_id)}</b> <span class="mu">found ${esc((it.first_seen||"").slice(0,10))}</span><br>
       ${tab==="stored"?`<span class="${old?"old":"mu"}">${it.age_days} days${old?" (old)":""}</span>`:`<span class="mu">given ${esc(fmt(it.returned_at))} to ${esc(it.returned_to||"?")}</span>`}
       ${it.status==="claimed"?`<br><b>Claimed by ${esc(it.claimed_by)}</b> <span class="mu">code ${esc(it.pickup_code)}</span>`:""}
-      ${it.note?`<br><span class="mu">${esc(it.note)}</span>`:""}</div></div><div class="act"></div>`;
+      ${it.note?`<br><span class="mu">${esc(it.note)}</span>`:""}</div></div>${it.has_overview?`<div class="mu" style="margin-top:6px">Camera pictures, before | after (red box = the item). Tap to zoom.</div><img class="ovw" src="/guard/overview/${it.object_id}.jpg?t=${token}" alt="room before and after">`:""}<div class="act"></div>`;
     d.querySelector(".main").onclick=()=>zoom("/"+it.crop_path);
+    if(d.querySelector(".ovw"))d.querySelector(".ovw").onclick=()=>zoom(d.querySelector(".ovw").src);
     const act=d.querySelector(".act");
     if(tab==="stored"){
       act.innerHTML=`<div class="row"><button class="pri bh">Handed over</button><button class="br">Remove</button></div>`;

@@ -15,3 +15,6 @@ Team decision: room camera takes a photo before and after class, the board compa
 
 ## 2026-11-28 Guard overview picture (SPEC owner: please confirm)
 SPEC says the full photo is deleted. For the guard to verify an alarm, the phone test now keeps ONE side-by-side overview (before | after, faces pixelated, red box) in `kiosk_data/private/`, served only with the guard token, and deletes it as soon as the guard publishes or dismisses. Photos with a face are discarded at once. If the jury reads the rule as "never keep the full photo", turn this off by not calling overview().
+
+## 2026-11-28 Overview now kept while the item is stored (update to the note above)
+At the guard's wish the before | after room picture (faces pixelated, red box) stays visible on the guard's "Lost items" list until the item is handed over or removed, then it is deleted; also purged after 30 days. Guard login needed. Same SPEC question as before: it is a kept room picture.

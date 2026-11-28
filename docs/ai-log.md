@@ -29,3 +29,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-28: tunnel restarts itself when it dies (Mac sleep, network change). Found because the public link was dead after a long pause while the kiosk still ran. 155 pass.
 - 2026-11-28: start_all.command (double-click: restart kiosk + tunnel, print and copy links). Syntax checked only; human must double-click it once.
 - 2026-11-28: guard list of all stored items (search, age, claimed by + code), handover (time, name, AAU card photo, code check), remove; ID photos private, guard-only, purged after 30 days. Tests first (6 new). Human must try the forms on a phone and decide if photographing the AAU card is OK for data protection (GDPR).
+- 2026-11-28: guard list shows room and the before/after camera picture for each stored item; deleted on handover/remove, purged after 30 days. 163 pass.

@@ -103,13 +103,13 @@ def start_tunnel(port: int, binary: str = TUNNEL_BIN, restart_s: float = 5.0):
 
 
 def purge_id_photos(root: str, days: int = 30):
-    """AAU card photos are personal data: they live in private/ only and are deleted after `days`."""
+    """AAU card photos and room pictures are personal data: they live in private/ only and are deleted after `days`."""
     d = os.path.join(root, "private")
     if not os.path.isdir(d):
         return
     for f in os.listdir(d):
         p = os.path.join(d, f)
-        if f.startswith("id-") and os.path.isfile(p) and time.time() - os.path.getmtime(p) > days * 86400:
+        if f.startswith(("id-", "overview-")) and os.path.isfile(p) and time.time() - os.path.getmtime(p) > days * 86400:
             os.remove(p)
 
 
@@ -396,7 +396,8 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     return self._send(404, {"error": "no such item"})
                 now = dt.datetime.now().isoformat(timespec="minutes")
                 if self.path.endswith("remove"):
-                    rec = dict(rec, status="removed", removed_at=now, remove_reason=str(b.get("reason") or "")[:80])
+                    drop_overview(rec["object_id"])
+                    rec = dict(rec, status="removed", has_overview=False, removed_at=now, remove_reason=str(b.get("reason") or "")[:80])
                     cat._write(rec)
                     return self._send(200, {"item": rec})
                 if str(b.get("code") or "") and rec.get("pickup_code") and str(b["code"]) != rec["pickup_code"]:
@@ -416,7 +417,8 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     sc = 1280 / max(card.shape[:2])
                     if sc < 1:
                         card = cv2.resize(card, None, fx=sc, fy=sc)
-                rec = dict(rec, status="returned", returned_at=when, returned_to=str(b.get("taker") or "").strip()[:60],
+                drop_overview(rec["object_id"])
+                rec = dict(rec, status="returned", has_overview=False, returned_at=when, returned_to=str(b.get("taker") or "").strip()[:60],
                            id_photo=card is not None)
                 if card is not None:
                     cv2.imwrite(id_path(rec["object_id"]), card, [cv2.IMWRITE_JPEG_QUALITY, 88])   # NOT blurred: it is the proof
@@ -432,7 +434,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     drop_overview(rec["object_id"])
                     cat._write(dict(rec, status="dismissed", has_overview=False))
                     return self._send(200, {"ok": True})
-                rec = dict(rec, status="found", has_overview=False, guard_confirmed=True, note=str(b.get("note") or rec.get("note", ""))[:200])
+                rec = dict(rec, status="found", guard_confirmed=True, note=str(b.get("note") or rec.get("note", ""))[:200])
                 if b.get("label") in namer.LABELS:
                     rec.update(label=b["label"], label_by="person")
                 for k in ("brand", "color"):
@@ -470,8 +472,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                         rec["color"] = F.dominant_color(files[0])
                 else:
                     rec["images"] = [rec["crop_path"]]
-                drop_overview(rec["object_id"])  # all input was valid: the room picture goes now
-                cat._write(rec)
+                cat._write(rec)           # the room picture stays while the item is stored (guard-only, faces pixelated)
                 return self._send(200, {"item": rec})
             if self.path == "/api/label":  # a person names an item the camera could not name
                 if b.get("label") not in namer.LABELS:

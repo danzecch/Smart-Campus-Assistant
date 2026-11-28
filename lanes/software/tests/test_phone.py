@@ -129,10 +129,22 @@ def test_guard_gets_an_overview_with_a_red_box_only_while_the_alert_is_open(base
     assert not [f for _, _, fs in os.walk(tmp_path) for f in fs if "overview" in f]
 
 
-def test_publish_also_deletes_the_overview(base, tmp_path):
+def test_publish_keeps_the_overview_until_handover_or_removal(base, tmp_path):
     it, t = flagged(base)
-    assert call(base, "/api/guard/publish", {"object_id": it["object_id"]}, t)[0] == 200
-    assert get(base, f"/guard/overview/{it['object_id']}.jpg?t={t}")[0] == 404
+    oid = it["object_id"]
+    assert call(base, "/api/guard/publish", {"object_id": oid}, t)[0] == 200
+    assert get(base, f"/guard/overview/{oid}.jpg?t={t}")[0] == 200                      # still there: the guard compares on the list
+    row = call(base, "/api/guard/items?view=stored", token=t)[1]["items"][0]
+    assert row["has_overview"] is True and row["room_id"] == "K1.07"
+    assert call(base, "/api/guard/handover", {"object_id": oid}, t)[0] == 200
+    assert get(base, f"/guard/overview/{oid}.jpg?t={t}")[0] == 404
+    assert not [f for _, _, fs in os.walk(tmp_path) for f in fs if "overview" in f]
+
+
+def test_removal_also_deletes_the_overview(base, tmp_path):
+    it, t = flagged(base)
+    call(base, "/api/guard/publish", {"object_id": it["object_id"]}, t)
+    assert call(base, "/api/guard/remove", {"object_id": it["object_id"], "reason": "old"}, t)[0] == 200
     assert not [f for _, _, fs in os.walk(tmp_path) for f in fs if "overview" in f]
 
 
