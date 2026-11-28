@@ -29,7 +29,7 @@ async function send(kind,file){
   const d=await r.json();
   if(!r.ok)return $("msg").textContent=d.error||"Error";
   const t={reference_saved:"Before photo saved. Now leave the item in the room and take the AFTER photo.",
-    no_change:"No new item found (light changes are ignored).",photo_discarded:"A face was in the photo: it was thrown away.",
+    no_change:"No new item found (light changes are ignored).",
     flagged:"New item found. The guard has an alert."}[d.status]||d.status;
   $("msg").innerHTML=t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
 }

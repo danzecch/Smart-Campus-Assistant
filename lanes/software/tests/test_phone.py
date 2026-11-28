@@ -79,12 +79,12 @@ def test_after_without_before_and_bad_input(base):
     assert call(base, "/api/room_photo", {"room": "K1.07", "kind": "before", "image": "junk"})[0] == 400
 
 
-def test_a_face_in_the_after_photo_discards_it(base, monkeypatch):
+def test_a_face_is_pixelated_but_never_blocks_the_alert(base, monkeypatch):
     s = M["scenes"][0]
     call(base, "/api/room_photo", {"room": "K1.07", "kind": "before", "image": durl(s["base"])})
-    monkeypatch.setattr(F, "face_boxes", lambda img: [(10, 10, 40, 40)])
+    monkeypatch.setattr(F, "face_boxes", lambda img: [(2, 2, 30, 30)])      # even a wrong detection must not stop it
     r = call(base, "/api/room_photo", {"room": "K1.07", "kind": "after", "image": durl(s["photo"])})[1]
-    assert r["status"] == "photo_discarded" and alerts(base) == []
+    assert r["status"] == "flagged" and len(alerts(base)) == 1
 
 
 def test_phone_page_is_served(base):

@@ -297,6 +297,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     assert img is not None
                 except Exception:
                     return self._send(400, {"error": "bad image"})
+                img = F.blur_faces(img) if kind == "after" else img   # a face (or a false alarm) is pixelated, never a reason to drop the photo
                 g = cv2.GaussianBlur(cv2.cvtColor(cv2.resize(img, (BW, BH), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY), (3, 3), 0).tobytes()
                 if kind == "before":
                     phone_ref[room] = g
@@ -304,8 +305,6 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     return self._send(200, {"status": "reference_saved"})
                 if room not in phone_ref:
                     return self._send(409, {"error": "take the before photo first"})
-                if F.face_boxes(img):
-                    return self._send(200, {"status": "photo_discarded", "reason": "face", "photo_deleted": True})
                 box = BL.changed_box(phone_ref[room], g, BW, BH)
                 if not box:
                     return self._send(200, {"status": "no_change", "photo_deleted": True})
