@@ -33,3 +33,7 @@ At the guard's wish the before | after room picture (faces pixelated, red box) s
 - Optional button "End of day" on /admin: `fetch(KIOSK_URL + "/api/end_of_day", {method:"POST", body:"{}"})` (kiosk allows CORS). Optional button "Scan room now" -> POST KIOSK_URL/api/auto_scan {"room":"K1.07"}.
 - For a short demo set CAMERA_AFTER_MIN=1 in campus_app/.env (10 is the SPEC value).
 - Campus lost items: the kiosk asks GET /api/lost and treats status "claimed" as picked up. Keep that field name.
+
+## For Nebi (campus_app admin page), optional
+- Pop-ups on /admin when a room is released and when a photo is sent: add ONE line before </body> in the admin page:
+  `<script src="http://localhost:8080/admin_toasts.js"></script>` (script is in lanes/software/board/admin_toasts.js, nothing else changes).

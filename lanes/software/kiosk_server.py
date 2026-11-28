@@ -51,7 +51,7 @@ def _inside(a, b):
 BW, BH = 160, 120   # grayscale size the board logic works on (same as board_sim)
 
 
-ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("KIOSK_CORS_ORIGINS", "https://velxio.dev").split(",") if o.strip()]
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("KIOSK_CORS_ORIGINS", "https://velxio.dev,http://127.0.0.1:8000,http://localhost:8000").split(",") if o.strip()]
 
 
 def cloud_key():
@@ -294,7 +294,16 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
         cv2.putText(a, "ROOM PHOTO", (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 2)
         cv2.imwrite(ov_path(oid), a, [cv2.IMWRITE_JPEG_QUALITY, 85])
 
+    scan_log = []   # last scans (no pictures): the admin page shows them as pop-ups
+
     def scan_photo(room, img, source):
+        res = _scan_photo(room, img, source)
+        scan_log.append({"n": len(scan_log) and scan_log[-1]["n"] + 1 or 1, "t": time.time(), "room": room, "source": source,
+                         "status": res["status"], "items": [f'{i["label"]} {i["confidence"]}' for i in res["items"]]})
+        del scan_log[:-20]
+        return res
+
+    def _scan_photo(room, img, source):
         """ONE photo of the freed room -> object detection for the watched objects (laptop, bag, phone...) -> alert per object.
         A photo with a person is thrown away. The booker is emailed now (campus_app), the guard only hears at end of day if
         nobody claimed it. Status 'waiting' = known, not yet shown to the guard or the public. The photo is never stored."""
@@ -499,6 +508,10 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             if u.path == "/api/search":
                 res = F.search(cat.items(), one("q") or "", room=one("room"), lost_on=one("lost_on"))
                 return self._send(200, {"results": res})
+            if u.path == "/admin_toasts.js":   # one <script> line in the campus admin page shows the pop-ups
+                return self._send(200, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "board", "admin_toasts.js"), "rb").read(), "application/javascript")
+            if u.path == "/api/scan_status":
+                return self._send(200, {"scans": scan_log[-10:]})
             if u.path == "/api/room_states":
                 return self._send(200, {"rooms": {r: dict(v, confirm_id=confirm.get(r, 0)) for r, v in rooms.items()}})
             if u.path.startswith("/crops/"):

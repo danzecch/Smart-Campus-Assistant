@@ -82,3 +82,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: put a laptop or backpack in front of the Velxio webcam, free the room, see the lost item on /admin.
 - 2026-11-28 asked: rerun live cycle. AI: found Velxio serial cuts long lines, photo now sent as 300-char chunks and rebuilt by the bridge; recompiled sketch, manual `c` gives a full photo, kiosk answers 200 no_item.
   Human check needed: Velxio camera source is blank (1.2 KB frames), so no real object seen yet; needs an uploaded laptop/backpack photo.
+- 2026-11-28 asked: auto webcam photo after release, retry on person, pop-ups on admin page. AI: bridge webcam mode (3 tries), kiosk /api/scan_status + CORS for :8000, admin_toasts.js; tests 23 pass.
+  Human check: watch the bottom right of /admin during a release.

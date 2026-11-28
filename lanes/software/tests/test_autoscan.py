@@ -295,3 +295,20 @@ def test_two_boxes_on_one_object_are_one_item(tmp_path, monkeypatch, campus):
         assert [i["confidence"] for i in r["items"]] == [0.42, 0.4]   # the inner box is dropped, the far one stays
     finally:
         srv.shutdown()
+
+
+def test_scan_status_lists_scans_and_allows_the_admin_page(kiosk):
+    assert call(kiosk, "/api/scan_status")[1]["scans"] == []
+    scan(kiosk, source="webcam_sim")
+    sc = call(kiosk, "/api/scan_status")[1]["scans"]
+    assert len(sc) == 1 and sc[0]["status"] == "flagged" and sc[0]["items"] == ["laptop 0.8"] and "image" not in sc[0]
+    assert sc[0]["n"] == 1
+    import urllib.request
+    rq = urllib.request.Request(kiosk + "/api/scan_status", headers={"Origin": "http://127.0.0.1:8000"})
+    assert urllib.request.urlopen(rq).headers["Access-Control-Allow-Origin"] == "http://127.0.0.1:8000"
+
+
+def test_admin_toasts_script_is_served(kiosk):
+    import urllib.request
+    body = urllib.request.urlopen(kiosk + "/admin_toasts.js").read().decode()
+    assert "Room released" in body and "Photo sent to server" in body
