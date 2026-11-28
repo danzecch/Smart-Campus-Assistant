@@ -120,16 +120,25 @@ def purge_id_photos(root: str, days: int = 30):
             os.remove(p)
 
 
+CAMPUS_URL_FILE = os.path.join(HERE, ".tools", "campus_url")
+
+
 def push_to_campus(rec: dict, jpeg: bytes):
     """Guard published a room-camera item: tell the booking website (campus_app POST /api/lost-items), which emails
     the person who booked the room last. Off unless CAMPUS_URL is set. CAMPUS_ROOM_MAP: "K1.07=z-1-09,...".
     Runs in a thread: the guard page never waits for it, and a dead website changes nothing here."""
-    base = os.environ.get("CAMPUS_URL", "").rstrip("/")
+    base = os.environ.get("CAMPUS_URL", "").strip()
+    if not base:  # no terminal on the demo Mac: use_campus_site.command writes this git-ignored file
+        try:
+            base = open(CAMPUS_URL_FILE).read().strip()
+        except OSError:
+            base = ""
+    base = base.rstrip("/")
     if not base:
         return
     import threading
     import urllib.request
-    rmap = dict(p.strip().split("=", 1) for p in os.environ.get("CAMPUS_ROOM_MAP", "").split(",") if "=" in p)
+    rmap = dict(p.strip().split("=", 1) for p in os.environ.get("CAMPUS_ROOM_MAP", "K1.07=z-1-09").split(",") if "=" in p)
     fields = {"room": rmap.get(rec.get("room_id", ""), rec.get("room_id", "")), "label": rec.get("label", "")}
     bnd = "----kiosk" + secrets.token_hex(8)
     body = b"".join(f'--{bnd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items())

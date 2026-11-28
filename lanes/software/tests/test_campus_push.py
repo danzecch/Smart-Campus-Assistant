@@ -89,3 +89,22 @@ def test_off_without_campus_url(tmp_path, monkeypatch, campus):
     time.sleep(0.5)
     srv.shutdown()
     assert campus[1] == []
+
+
+def test_campus_url_can_come_from_the_tools_file(tmp_path, monkeypatch, campus):
+    """No terminal needed on the Mac: use_campus_site.command writes .tools/campus_url, the kiosk reads it."""
+    (tmp_path / ".tools").mkdir()
+    (tmp_path / ".tools" / "campus_url").write_text(campus[0] + "\n")
+    monkeypatch.setattr(K, "CAMPUS_URL_FILE", str(tmp_path / ".tools" / "campus_url"))
+    monkeypatch.setenv("KIOSK_GUARD_PIN", "2468")
+    monkeypatch.delenv("CAMPUS_URL", raising=False)
+    monkeypatch.delenv("CAMPUS_ROOM_MAP", raising=False)
+    srv = K.make_server(str(tmp_path / "data"), port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    flag(base, "f1")
+    t = login(base)[1]["token"]
+    call(base, "/api/guard/publish", {"object_id": "f1", "label": "bag"}, t)
+    got = wait(campus[1], 1)
+    srv.shutdown()
+    assert got[0][1]["room"].get_payload() == "z-1-09"      # default demo map K1.07 -> z-1-09
