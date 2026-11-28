@@ -20,3 +20,9 @@ SPEC says the full photo is deleted. For the guard to verify an alarm, the phone
 At the guard's wish the before | after room picture (faces pixelated, red box) stays visible on the guard's "Lost items" list until the item is handed over or removed, then it is deleted; also purged after 30 days. Guard login needed. Same SPEC question as before: it is a kept room picture.
 
 - 2026-11-28 privacy: face blur removed from room camera photos, the overview and guard item photos (it hid parts of items). Still on: kiosk found-item photo. Conflicts with the SPEC privacy line "blur faces": SPEC owner decides (e.g. ceiling camera sees few faces, guard-only, photos deleted after the decision).
+
+- 2026-11-28 booking link (for the teammate who owns the booking system; lane software waits for him, does not touch booking):
+  Wanted: when a booked room is empty and the camera finds a left item, (1) the guard sees who booked the room, (2) the booker gets an email about the item.
+  Conflict: SPEC contract says `booking.booked_by` is an anonymous hash, never a name. This needs a real contact, so SPEC owners must decide (suggestion: keep the hash in the public site, add a guard-only `booked_by_email` that never reaches the kiosk or the demo page; email only in a labelled SIMULATED outbox unless real SMTP is approved).
+  What lane software needs from him: a file or small function `bookings_for(room_id, at_time)` returning `[{room_id, start, end, booked_by_email, booked_by_name}]` (the booking ending last before the item was found).
+  What lane software will then do: show "Booked by ..." on the guard alert and list, and send the email (SMTP from environment variables in a git-ignored `.env`, or a simulated outbox file the demo shows).

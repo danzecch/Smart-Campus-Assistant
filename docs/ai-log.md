@@ -58,3 +58,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: open /phone, tap both, see the check marks.
 - 2026-11-28: user asked to remove the blurring (false patches). AI removed all blurring from room photos (/phone, overview, guard item photos); kiosk found-item photos still hide faces. Test changed to check room photos are never blurred.
   Human to check: take a room photo with a person in view, nothing is blurred. SPEC owner: this conflicts with the privacy rule "blur faces".
+- 2026-11-28: asked for booker email and guard sees who booked. AI did not build it (teammate owns booking); wrote the needed interface and the SPEC privacy conflict (booked_by is an anonymous hash) in docs/requests.md.
+  Human to check: tell teammate to read docs/requests.md; decide on real email vs simulated.
