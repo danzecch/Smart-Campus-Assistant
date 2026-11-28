@@ -86,3 +86,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: watch the bottom right of /admin during a release.
 - 2026-11-28 asked: demo takes the photo only when the booking is released (CSI), not earlier. AI: flag file PHOTO_ON_RELEASE_ONLY turns off the empty-minutes trigger, bridge waits 6 s before the webcam shot; 23 tests pass.
   Human check: run one cycle, step away within 6 s of the release pop-up.
+- 2026-11-28 asked: watch more items. AI: added bottle, cup, keyboard, mouse, remote, scissors, teddy bear, tie, ball to the watched list (test with fake detector, 24 pass). Real detection of each not measured.
+  Human check: try 2 props live.

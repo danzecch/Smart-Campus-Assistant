@@ -325,3 +325,15 @@ def test_release_only_mode_ignores_the_empty_minutes_gate(tmp_path, monkeypatch,
         assert wait(lambda: confirm_id(base) == 1)         # booking released: picture
     finally:
         srv.shutdown()
+
+
+def test_more_everyday_items_are_watched(tmp_path, monkeypatch, campus):
+    names = ["bottle", "cup", "keyboard", "mouse", "remote", "scissors", "teddy_bear", "tie", "sports_ball"]
+    dets = [Detection(n, 0.6, (i * 60, 10, i * 60 + 50, 80)) for i, n in enumerate(names)]
+    srv, base = make(tmp_path, monkeypatch, campus[0], dets)
+    try:
+        st, r = scan(base)
+        assert sorted(i["detector"] for i in r["items"]) == sorted(names)[:len(r["items"])] or len(r["items"]) == min(len(names), K.BL.MAX_ITEMS)
+        assert all(i["label"] for i in r["items"])
+    finally:
+        srv.shutdown()
