@@ -120,6 +120,31 @@ def purge_id_photos(root: str, days: int = 30):
             os.remove(p)
 
 
+def push_to_campus(rec: dict, jpeg: bytes):
+    """Guard published a room-camera item: tell the booking website (campus_app POST /api/lost-items), which emails
+    the person who booked the room last. Off unless CAMPUS_URL is set. CAMPUS_ROOM_MAP: "K1.07=z-1-09,...".
+    Runs in a thread: the guard page never waits for it, and a dead website changes nothing here."""
+    base = os.environ.get("CAMPUS_URL", "").rstrip("/")
+    if not base:
+        return
+    import threading
+    import urllib.request
+    rmap = dict(p.strip().split("=", 1) for p in os.environ.get("CAMPUS_ROOM_MAP", "").split(",") if "=" in p)
+    fields = {"room": rmap.get(rec.get("room_id", ""), rec.get("room_id", "")), "label": rec.get("label", "")}
+    bnd = "----kiosk" + secrets.token_hex(8)
+    body = b"".join(f'--{bnd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items())
+    body += (f'--{bnd}\r\nContent-Disposition: form-data; name="image"; filename="{os.path.basename(rec["object_id"])}.jpg"\r\n'
+             "Content-Type: image/jpeg\r\n\r\n").encode() + jpeg + f"\r\n--{bnd}--\r\n".encode()
+
+    def go():
+        try:
+            req = urllib.request.Request(base + "/api/lost-items", body, {"Content-Type": f"multipart/form-data; boundary={bnd}"})
+            urllib.request.urlopen(req, timeout=5).read()
+        except Exception as e:  # noqa: BLE001
+            print("campus push failed:", e, file=sys.stderr)
+    threading.Thread(target=go, daemon=True).start()
+
+
 def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
     cat = F.Catalog(root)
     det = detector or L.OnnxDetector()
@@ -488,6 +513,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 else:
                     rec["images"] = [rec["crop_path"]]
                 cat._write(rec)           # the room picture stays while the item is stored (guard-only, not blurred)
+                push_to_campus(rec, open(os.path.join(root, rec["crop_path"]), "rb").read())
                 return self._send(200, {"item": rec})
             if self.path == "/api/label":  # a person names an item the camera could not name
                 if b.get("label") not in namer.LABELS:
