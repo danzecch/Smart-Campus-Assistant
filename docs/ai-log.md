@@ -60,3 +60,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: take a room photo with a person in view, nothing is blurred. SPEC owner: this conflicts with the privacy rule "blur faces".
 - 2026-11-28: asked for booker email and guard sees who booked. AI did not build it (teammate owns booking); wrote the needed interface and the SPEC privacy conflict (booked_by is an anonymous hash) in docs/requests.md.
   Human to check: tell teammate to read docs/requests.md; decide on real email vs simulated.
+- 2026-11-28: asked if several left items are detected. It found only the biggest one. AI added changed_boxes (up to 4 items, largest first), one alert per item on /phone, board flags each; phone page shows all crops. Tests added.
+  Human to check: put two objects in the room before the AFTER photo, the guard gets two alerts.

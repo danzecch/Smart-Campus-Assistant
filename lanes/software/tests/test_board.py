@@ -187,3 +187,22 @@ def test_item_still_found_when_lights_changed():
         assert box is not None, kw
         x, y, w, h = box
         assert x <= 36 <= x + w and y <= 25 <= y + h, (kw, box)
+
+
+def with_patches(f, rects, add=70):
+    out = bytearray(f)
+    for (x0, y0, w, h) in rects:
+        for y in range(y0, y0 + h):
+            for x in range(x0, x0 + w):
+                out[y * W + x] = min(255, out[y * W + x] + add)
+    return out
+
+
+def test_several_left_items_are_all_found_largest_first():
+    ref = textured()
+    cur = with_patches(ref, [(8, 8, 12, 12), (W - 36, H - 20, 16, 12)])
+    boxes = B.changed_boxes(ref, cur, W, H)
+    assert len(boxes) == 2
+    assert boxes[0][2] * boxes[0][3] >= boxes[1][2] * boxes[1][3]
+    assert B.changed_box(ref, cur, W, H) == boxes[0]
+    assert B.changed_boxes(ref, ref, W, H) == []

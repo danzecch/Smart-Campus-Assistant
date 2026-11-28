@@ -57,28 +57,39 @@ def _remove_light(d, bw, bh):
     return d
 
 
-def changed_box(ref, cur, w, h):
-    """(x, y, w, h) in pixels around everything new, or None."""
+MAX_ITEMS = 4   # several things can be left at once; more than this is a mess, not items
+
+
+def changed_boxes(ref, cur, w, h):
+    """[(x, y, w, h), ...] in pixels, one box per group of new blocks, largest first, at most MAX_ITEMS."""
     a, bw, bh = _block_means(ref, w, h)
     b, _, _ = _block_means(cur, w, h)
     d = [b[i] - a[i] for i in range(len(a))]
     d = _remove_light(d, bw, bh)
     hit = {(i % bw, i // bw) for i, v in enumerate(d) if abs(v) > THRESH}
-    best = []
-    while hit:                                   # largest connected group of changed blocks wins
+    groups = []
+    while hit:                                   # connected groups of changed blocks
         stack, grp = [hit.pop()], []
         while stack:
             x, y = stack.pop(); grp.append((x, y))
             for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
                 if nb in hit:
                     hit.remove(nb); stack.append(nb)
-        if len(grp) > len(best):
-            best = grp
-    if len(best) < MIN_BLOCKS:
-        return None
-    x0 = min(x for x, _ in best); x1 = max(x for x, _ in best) + 1
-    y0 = min(y for _, y in best); y1 = max(y for _, y in best) + 1
-    return (x0 * BLOCK, y0 * BLOCK, (x1 - x0) * BLOCK, (y1 - y0) * BLOCK)
+        if len(grp) >= MIN_BLOCKS:
+            groups.append(grp)
+    groups.sort(key=len, reverse=True)
+    out = []
+    for g in groups[:MAX_ITEMS]:
+        x0 = min(x for x, _ in g); x1 = max(x for x, _ in g) + 1
+        y0 = min(y for _, y in g); y1 = max(y for _, y in g) + 1
+        out.append((x0 * BLOCK, y0 * BLOCK, (x1 - x0) * BLOCK, (y1 - y0) * BLOCK))
+    return out
+
+
+def changed_box(ref, cur, w, h):
+    """(x, y, w, h) in pixels around the biggest new thing, or None."""
+    boxes = changed_boxes(ref, cur, w, h)
+    return boxes[0] if boxes else None
 
 
 class BoardNode:
@@ -106,8 +117,7 @@ class BoardNode:
             if self.person(frame):
                 ev.append({"type": "photo_discarded", "reason": "person"})
             else:
-                box = changed_box(self.ref, frame, self.w, self.h)
-                if box:
+                for box in changed_boxes(self.ref, frame, self.w, self.h):
                     x, y, bw, bh = box
                     self.n += 1
                     ev.append({"type": "object_flag", "object_id": f"brd-{self.n}", "room_id": self.room,

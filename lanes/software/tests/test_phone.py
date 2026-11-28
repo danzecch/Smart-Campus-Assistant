@@ -185,3 +185,17 @@ def test_phone_page_has_big_before_after_buttons():
     import os
     html = open(os.path.join(os.path.dirname(__file__), "..", "phone.html")).read()
     assert 'id="lb"' in html and 'id="la"' in html and 'for="bc"' in html and 'for="ac"' in html and ".big.done" in html
+
+
+def test_two_left_items_give_two_alerts(base):
+    import numpy as np
+    rng = np.random.default_rng(3)
+    room = cv2.GaussianBlur(rng.integers(60, 180, (480, 640, 3), dtype=np.uint8), (0, 0), 6)
+    after = room.copy()
+    cv2.rectangle(after, (60, 60), (160, 140), (20, 20, 230), -1)
+    cv2.rectangle(after, (440, 300), (580, 420), (230, 200, 20), -1)
+    enc = lambda im: "data:image/jpeg;base64," + base64.b64encode(cv2.imencode(".jpg", im)[1].tobytes()).decode()  # noqa: E731
+    call(base, "/api/room_photo", {"room": "K1.07", "kind": "before", "image": enc(room)})
+    st, r = call(base, "/api/room_photo", {"room": "K1.07", "kind": "after", "image": enc(after)})
+    assert st == 200 and r["status"] == "flagged" and len(r["items"]) == 2 and r["item"] == r["items"][0]
+    assert len(alerts(base)) == 2

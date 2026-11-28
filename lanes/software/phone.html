@@ -95,7 +95,7 @@ async function send(kind,dataUrl){
   $("dm").textContent=$("dm").textContent.replace("Uploading...","Sent.");
   $(kind==="before"?"lb":"la").classList.add("done");if(kind==="before")$("la").classList.remove("done");
   step(d.status==="flagged"?4:5);$("msg").style.background="#1f6b45";
-  $("msg").innerHTML="SENT. "+t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
+  $("msg").innerHTML="SENT. "+(d.items&&d.items.length>1?d.items.length+" new items found. The guard has alerts.":t)+(d.items||[]).map(i=>`<br><img src="/${i.crop_path}" alt="">`).join("");
 }
 $("bc").onchange=async e=>e.target.files[0]&&go("before",await fromFile(e.target.files[0]));
 $("ac").onchange=async e=>e.target.files[0]&&go("after",await fromFile(e.target.files[0]));

@@ -373,21 +373,24 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     return self._send(200, {"status": "reference_saved"})
                 if room not in phone_ref:
                     return self._send(409, {"error": "take the before photo first"})
-                box = BL.changed_box(phone_ref[room], g, BW, BH)
-                if not box:
+                boxes = BL.changed_boxes(phone_ref[room], g, BW, BH)
+                if not boxes:
                     return self._send(200, {"status": "no_change", "photo_deleted": True})
-                x, y, w, h = box
                 sx, sy = img.shape[1] / BW, img.shape[0] / BH
-                crop = img[int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
-                phone_n[0] += 1
-                f = {"object_id": f"ph-{int(time.time())}-{phone_n[0]}", "room_id": room, "label": "unknown",
-                     "x_m": round((x + w / 2) / BW * BL.ROOM_W_M, 2), "y_m": round((y + h / 2) / BH * BL.ROOM_D_M, 2),
-                     "first_seen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "phone"}
-                it = add_flag(f, cv2.imencode(".jpg", crop)[1].tobytes(), True)
-                overview(phone_img[room], img, box, f["object_id"])
-                it = dict(it, has_overview=True, box=list(box))
-                cat._write(it)
-                return self._send(200, {"status": "flagged", "photo_deleted": True, "box": box, "item": it})
+                items = []
+                for box in boxes:      # several things can be left: one alert each
+                    x, y, w, h = box
+                    crop = img[int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
+                    phone_n[0] += 1
+                    f = {"object_id": f"ph-{int(time.time())}-{phone_n[0]}", "room_id": room, "label": "unknown",
+                         "x_m": round((x + w / 2) / BW * BL.ROOM_W_M, 2), "y_m": round((y + h / 2) / BH * BL.ROOM_D_M, 2),
+                         "first_seen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "phone"}
+                    it = add_flag(f, cv2.imencode(".jpg", crop)[1].tobytes(), True)
+                    overview(phone_img[room], img, box, f["object_id"])
+                    it = dict(it, has_overview=True, box=list(box))
+                    cat._write(it)
+                    items.append(it)
+                return self._send(200, {"status": "flagged", "photo_deleted": True, "box": boxes[0], "item": items[0], "items": items})
             if self.path == "/api/guard/login":
                 if time.time() < fails["until"]:
                     return self._send(429, {"error": "too many tries, wait 30 s"})
