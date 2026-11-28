@@ -50,6 +50,6 @@
 - Not done: push alert (the page polls every 5 s), real HTTPS, a face detector on the board.
 
 ## Fixed public address (2026-11-28)
-- `https://lost.olivotics.com` (phone camera `/phone`, guard `/guard`, kiosk `/`). Named Cloudflare tunnel `campus-kiosk` in the Olivotics Cloudflare account (Zero Trust Free), route lost.olivotics.com -> http://localhost:8080, DNS CNAME added by the dashboard.
+- `https://campus.olivotics.com` (phone camera `/phone`, guard `/guard`, kiosk `/`). Named Cloudflare tunnel `campus-kiosk` in the Olivotics Cloudflare account (Zero Trust Free), routes campus.olivotics.com and lost.olivotics.com -> http://localhost:8080 (DNS CNAMEs added by the dashboard). campus is the default because lost.olivotics.com was cached as "not found" by the uni Wi-Fi DNS; it works on mobile data and should work everywhere after the cache expires. To switch, put the host in lanes/software/.tools/public_url and restart.
 - On the Mac: `.tools/tunnel_token` and `.tools/public_url` (git-ignored). Set up with `use_fixed_link.command` (token comes from the clipboard after pressing the copy button on the tunnel page). Delete those two files to go back to random links.
 - The Mac's own DNS may cache "not found" for up to ~30 minutes after the record was created.
