@@ -92,3 +92,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: run the cycle with the ball again, expect "sports_ball" item and mail.
 - 2026-11-28 found: after a kiosk restart (update) confirm_id counts from 0 again, so the running bridge ignored the release and no photo was taken. AI: /api/room_states carries a boot id, bridge resets when it changes, bridge served at /velxio_bridge.js; 27 tests pass.
   Human check: cycle again, photo must be taken right after the release.
+- 2026-11-29 asked: photo only after the "released" mail is sent. AI: kiosk waits (max 30 s, KIOSK_MAIL_WAIT_S) until the newest "was released" mail in campus is no longer "sending", then asks for the picture; not-sendable mails count as done; 28 tests pass.
+  Human check: cycle once, the picture must come after the released mail.

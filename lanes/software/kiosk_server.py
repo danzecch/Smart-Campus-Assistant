@@ -382,6 +382,29 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
         scanned.add(room)
         rooms[room] = dict(rooms.get(room, {}), room_id=room, state="empty", camera="open", freed=True, source="sim")
 
+    def wait_release_mail(base, limit_s=None):
+        """Wait until campus has finished sending the newest 'booking released' mail (status no longer 'sending'). Mail not
+        sendable (not configured / demo address) counts as finished. Gives up after the limit so a stuck mail never blocks the camera."""
+        import urllib.request
+        end = time.time() + float(limit_s if limit_s is not None else os.environ.get("KIOSK_MAIL_WAIT_S", "30"))
+        while time.time() < end:
+            try:
+                o = json.loads(urllib.request.urlopen(base + "/api/admin/overview", timeout=3).read())
+                mails = [m for m in (o.get("emails") or o.get("outbox") or []) if "was released" in (m.get("subject") or "")] if isinstance(o, dict) else None
+            except Exception:  # noqa: BLE001 - cannot look: do not block the camera
+                return
+            if mails is None:
+                return
+            if mails:
+                m = mails[0]   # newest first
+                try:
+                    age = (dt.datetime.now() - dt.datetime.strptime(m["ts"], "%Y-%m-%dT%H:%M:%S")).total_seconds()
+                except Exception:  # noqa: BLE001
+                    age = 0
+                if age <= 120 and m.get("status") != "sending":
+                    return
+            time.sleep(0.5)
+
     def watch_campus():
         """Ask the booking website what happened (server side, so no browser CORS problem): a 'ghost' event = booking released."""
         last, rmap_inv = None, {}
@@ -397,6 +420,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 if last is not None:      # the first look only remembers where the feed is: old events are not replayed
                     for ev in sorted(d.get("events", []), key=lambda e: e["id"]):
                         if ev.get("kind") == "ghost" and ev.get("room_id") in rmap_inv and ev["id"] > last:
+                            wait_release_mail(base)   # the picture comes only after the "booking released" mail is out
                             room_freed(rmap_inv[ev["room_id"]])
                 last = d.get("last_id", last or 0)
             except Exception:  # noqa: BLE001 - website down: try again

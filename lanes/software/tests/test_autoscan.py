@@ -53,6 +53,8 @@ def campus():
         def do_GET(self):
             if self.path.startswith("/api/events/recent"):
                 body = json.dumps({"last_id": st["last_id"], "events": st["events"][::-1][:10]}).encode()
+            elif self.path.startswith("/api/admin/overview") and st.get("mail"):
+                body = json.dumps({"emails": [st["mail"]]}).encode()
             else:
                 body = json.dumps([{"id": i, "status": s} for i, s in st["lost"].items()]).encode()
             self.send_response(200); self.end_headers(); self.wfile.write(body)
@@ -363,3 +365,15 @@ def test_room_states_has_a_boot_id_so_a_bridge_notices_a_restart(kiosk):
 def test_bridge_script_is_served(kiosk):
     import urllib.request
     assert "boot" in urllib.request.urlopen(kiosk + "/velxio_bridge.js").read().decode()
+
+
+def test_picture_waits_until_the_released_mail_is_sent(kiosk, campus):
+    import datetime
+    time.sleep(1.2)
+    campus[1]["mail"] = {"subject": "Your booking of Z.1.09 was released", "status": "sending",
+                         "ts": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")}
+    release(campus[1])
+    time.sleep(1.5)
+    assert confirm_id(kiosk) == 0                      # mail still going out: no picture yet
+    campus[1]["mail"]["status"] = "sent"
+    assert wait(lambda: confirm_id(kiosk) == 1)        # mail sent: picture now
