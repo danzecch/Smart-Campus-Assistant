@@ -70,3 +70,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: run the campus site on the Mac, double-click use_campus_site.command, publish an item as the guard, the booker gets the email.
 - 2026-11-28: asked that the room scan runs by itself when the admin page says the room is empty, email the booker, guard only at end of day. AI: kiosk runs a SIMULATED camera on room_state camera=open (real board logic), items wait, booker emailed via campus_app, end-of-day alerts the guard if unclaimed, 9 tests.
   Human to check: admin demo "1 person" then "empty room" replay, see the email outbox, then POST /api/end_of_day and look at the guard alerts.
+- 2026-11-28: asked to check the ESP32 simulator takes the photo only after the server confirms the room is empty. AI: new sketch room_camera_velxio.ino (BEFORE at start, AFTER on server confirmation), bridge forwards photos and sends the confirmation, kiosk takes photos from the board as waiting items; 198 tests. Velxio run NOT done: play button redirected to a Google sign-in.
+  Human to check: sign in to Velxio, press play, watch the screen go waiting -> taking -> photo sent.

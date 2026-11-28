@@ -32,3 +32,8 @@ Velxio tab (https://velxio.dev) -> your kiosk on http://localhost:8080, through 
 - Autostart installed (launchd agent). The Mac pulls new code within 30 s and restarts the kiosk.
 - Kiosk tab shows the simulated room state ("K1.07 empty, camera locked, simulated"), posted by the bridge (HTTP 200).
 - Button `s` after the gate: the JPEG from the simulated camera (webcam, QVGA) reached the kiosk through the bridge; the kiosk answered `no_item` (HTTP 422) for that frame. Not yet checked what the camera saw. Next: hold the item close and large, press `s` again.
+
+## Room camera that waits for the server (Sat 21:40) - `room_camera_velxio.ino`
+New design: the board does not decide "empty". The campus site (Wi-Fi CSI) does and tells the kiosk (camera=open). The sketch takes the BEFORE photo at start, and the AFTER photo only when it gets `c` (server confirmed empty). `velxio_bridge.js` sends `c` for the server (polls /api/room_states), forwards @@BEFORE/@@AFTER to /api/room_photo (auto:true) and sends a heartbeat so the kiosk's own simulated camera stays off.
+- Checked here: kiosk side (heartbeat, auto photos -> waiting items -> booker email -> guard at end of day) in tests/test_autoscan.py.
+- NOT checked: compiling and running this sketch in Velxio (pressing play sent the tab to a Google sign-in, needs you) and the bridge typing `c` into the serial box (its selector is a guess).

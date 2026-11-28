@@ -157,3 +157,30 @@ def test_guard_page_shows_why_the_alert_came():
     import os
     html = open(os.path.join(os.path.dirname(K.__file__), "guard.html")).read()
     assert "alert_reason" in html
+
+
+def test_device_camera_takes_over_from_the_kiosk_simulation(kiosk, campus):
+    """The ESP32 (Velxio) is the camera: its heartbeat switches the kiosk's own simulated scan off for that room."""
+    assert call(kiosk, "/api/device_camera", {"room": "K1.07"})[0] == 200
+    state(kiosk, "empty", "open")
+    time.sleep(0.6)
+    assert campus[1]["posts"] == []
+
+
+def test_esp_photos_before_and_after_confirmation_become_waiting_items(kiosk, campus):
+    from test_phone import durl
+    call(kiosk, "/api/device_camera", {"room": "K1.07"})
+    assert call(kiosk, "/api/room_photo", {"room": "K1.07", "kind": "before", "image": durl("base_cup_0.jpg"), "auto": True})[1]["status"] == "reference_saved"
+    st, r = call(kiosk, "/api/room_photo", {"room": "K1.07", "kind": "after", "image": durl("scene_cup_0.jpg"), "auto": True, "source": "esp_sim"})
+    assert st == 200 and r["status"] == "flagged"
+    assert all(i["status"] == "waiting" and i["source"] == "esp_sim" for i in r["items"])
+    assert wait(lambda: len(campus[1]["posts"]) >= len(r["items"]))     # booker emailed
+    assert alerts(kiosk) == []                                         # guard waits for end of day
+    assert call(kiosk, "/api/end_of_day", {})[1]["to_guard"] == len(r["items"])
+
+
+def test_photo_without_auto_flag_still_alerts_guard_at_once(kiosk, campus):
+    from test_phone import durl
+    call(kiosk, "/api/room_photo", {"room": "K1.07", "kind": "before", "image": durl("base_cup_0.jpg")})
+    call(kiosk, "/api/room_photo", {"room": "K1.07", "kind": "after", "image": durl("scene_cup_0.jpg")})
+    assert len(alerts(kiosk)) >= 1 and campus[1]["posts"] == []

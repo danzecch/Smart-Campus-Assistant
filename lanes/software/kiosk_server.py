@@ -273,6 +273,12 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 cat._write(dict(rec, emailed=True, campus_id=campus_id))
         return done
 
+    def email_booker(items):
+        for it in items:
+            push_to_campus(it, open(os.path.join(root, it["crop_path"]), "rb").read(), mark_emailed(it["object_id"]))
+
+    device_cam = {}   # room -> last time a real or simulated board (ESP32) said it is the camera there
+
     def auto_scan(room, tag=None):
         """Empty-room photo vs photo with a left item -> alert. The booker is emailed now (campus_app), the guard only
         hears at end of day if nobody claimed it. Status 'waiting' = known, not yet shown to the guard or the public."""
@@ -286,8 +292,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             return {"status": "no_change", "photo_deleted": True, "items": []}
         items = flag_boxes(room, boxes, cv2.resize(before, None, fx=800 / before.shape[1], fy=800 / before.shape[1]), after,
                            "sim_camera", "auto", status="waiting")
-        for it in items:
-            push_to_campus(it, open(os.path.join(root, it["crop_path"]), "rb").read(), mark_emailed(it["object_id"]))
+        email_booker(items)
         return {"status": "flagged", "photo_deleted": True, "items": items}
 
     def end_of_day():
@@ -477,7 +482,8 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 rid = b["room_id"]
                 if b.get("state") == "occupied":
                     scanned.discard(rid)
-                elif b.get("state") == "empty" and b.get("camera") == "open" and not b.get("no_auto") and rid not in scanned:
+                elif (b.get("state") == "empty" and b.get("camera") == "open" and not b.get("no_auto") and rid not in scanned
+                      and time.time() - device_cam.get(rid, 0) > 60):   # a board that is the camera there does the scan itself
                     scanned.add(rid)   # one scan per empty period
                     threading.Thread(target=auto_scan, args=(rid,), daemon=True).start()
                 return self._send(200, {"ok": True})
@@ -488,6 +494,9 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 except Exception:
                     return self._send(400, {"error": "bad flag"})
                 return self._send(200, {"item": add_flag(f, raw, bool(b.get("to_guard")))})
+            if self.path == "/api/device_camera":  # heartbeat of the board (ESP32) that takes the room photos
+                device_cam[str(b.get("room") or "K1.07")] = time.time()
+                return self._send(200, {"ok": True})
             if self.path == "/api/auto_scan":  # demo/test: run the SIMULATED room camera now
                 tag = b.get("scene") or None
                 if tag is not None and tag not in scene_list:
@@ -514,7 +523,13 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 boxes = BL.changed_boxes(phone_ref[room], g, BW, BH)
                 if not boxes:
                     return self._send(200, {"status": "no_change", "photo_deleted": True})
-                items = flag_boxes(room, boxes, phone_img[room], img, "phone", "ph")
+                auto = bool(b.get("auto"))   # the room board took it after the server confirmed "empty": booker first, guard at end of day
+                if auto:
+                    device_cam[room] = time.time()
+                items = flag_boxes(room, boxes, phone_img[room], img, str(b.get("source") or "phone")[:20] if auto else "phone", "ph",
+                                   status="waiting" if auto else None)
+                if auto:
+                    email_booker(items)
                 return self._send(200, {"status": "flagged", "photo_deleted": True, "box": boxes[0], "item": items[0], "items": items})
             if self.path == "/api/guard/login":
                 if time.time() < fails["until"]:
