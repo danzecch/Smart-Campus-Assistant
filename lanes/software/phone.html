@@ -15,17 +15,31 @@ img{max-width:100%;border-radius:10px;margin-top:8px}
 <h1>Phone as room camera (test)</h1>
 <p class="mu">Prop the phone so it sees the whole room and do not move it between the two photos. This replaces the board camera. Simulated camera, real comparison.</p>
 <select id="room"><option>K1.07</option><option>K1.03</option><option>K1.05</option></select>
-<label class="btn" for="b">1. Take BEFORE photo (empty room)</label><input id="b" type="file" accept="image/*" capture="environment">
-<label class="btn pri" for="a">2. Take AFTER photo (item left)</label><input id="a" type="file" accept="image/*" capture="environment">
+<video id="v" autoplay playsinline muted style="width:100%;border-radius:12px;background:#000;display:none"></video>
+<div id="camerr" class="mu"></div>
+<button class="btn" id="tb">1. Take BEFORE photo (empty room)</button>
+<button class="btn pri" id="ta">2. Take AFTER photo (item left)</button>
+<p class="mu">Or pick a photo from your gallery:</p>
+<label class="btn" for="b">BEFORE from photos</label><input id="b" type="file" accept="image/*">
+<label class="btn" for="a">AFTER from photos</label><input id="a" type="file" accept="image/*">
 <div id="msg" class="mu">Waiting for the before photo.</div>
 <script>
 const $=id=>document.getElementById(id);
+let live=false;
+async function startCam(){
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920}},audio:false});
+    $("v").srcObject=s;$("v").style.display="block";live=true;$("camerr").textContent="";
+  }catch(e){$("camerr").textContent="Camera not available here ("+(e.name||"error")+"). Use the gallery buttons below.";$("tb").disabled=$("ta").disabled=true}
+}
+function fromVideo(){const v=$("v"),s=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
+  c.width=v.videoWidth*s;c.height=v.videoHeight*s;c.getContext("2d").drawImage(v,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.85)}
 function small(file){return new Promise(res=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{
   const s=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;
   c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.85))};i.src=u})}
-async function send(kind,file){
-  if(!file)return;$("msg").textContent="Sending...";
-  const r=await fetch("/api/room_photo",{method:"POST",body:JSON.stringify({room:$("room").value,kind,image:await small(file)})});
+async function send(kind,dataUrl){
+  $("msg").textContent="Sending...";
+  const r=await fetch("/api/room_photo",{method:"POST",body:JSON.stringify({room:$("room").value,kind,image:dataUrl})});
   const d=await r.json();
   if(!r.ok)return $("msg").textContent=d.error||"Error";
   const t={reference_saved:"Before photo saved. Now leave the item in the room and take the AFTER photo.",
@@ -33,5 +47,8 @@ async function send(kind,file){
     flagged:"New item found. The guard has an alert."}[d.status]||d.status;
   $("msg").innerHTML=t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
 }
-$("b").onchange=e=>send("before",e.target.files[0]);$("a").onchange=e=>send("after",e.target.files[0]);
+$("tb").onclick=()=>live&&send("before",fromVideo());$("ta").onclick=()=>live&&send("after",fromVideo());
+$("b").onchange=async e=>e.target.files[0]&&send("before",await small(e.target.files[0]));
+$("a").onchange=async e=>e.target.files[0]&&send("after",await small(e.target.files[0]));
+startCam();
 </script></main></body></html>

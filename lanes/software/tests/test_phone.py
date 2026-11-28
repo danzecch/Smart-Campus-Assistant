@@ -89,7 +89,7 @@ def test_a_face_is_pixelated_but_never_blocks_the_alert(base, monkeypatch):
 
 def test_phone_page_is_served(base):
     html = urllib.request.urlopen(base + "/phone").read().decode()
-    assert "capture" in html and "/api/room_photo" in html and "viewport" in html
+    assert "getUserMedia" in html and 'type="file"' in html and "capture=" not in html and "/api/room_photo" in html and "viewport" in html
 
 
 def test_info_gives_the_phone_link_data(base):
