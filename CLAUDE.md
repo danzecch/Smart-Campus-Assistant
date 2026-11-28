@@ -3,7 +3,7 @@
 You are part of a 2 person hackathon team (4 lanes, each human owns 2, AI agents do most of the building). The goal is a demo that RUNS live in front of a jury.
 
 ## Read first
-1. `SPEC.md` (the challenge, the demo script, the done checklist)
+1. `SPEC.md` (the challenge, the demo script, the done checklist)s
 2. `PLAYBOOK.md` (roles and the loop)
 3. Your lane's folder: `lanes/<lane>/`
 
