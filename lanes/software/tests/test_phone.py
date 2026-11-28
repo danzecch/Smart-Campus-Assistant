@@ -89,7 +89,7 @@ def test_a_face_is_pixelated_but_never_blocks_the_alert(base, monkeypatch):
 
 def test_phone_page_is_served(base):
     html = urllib.request.urlopen(base + "/phone").read().decode()
-    assert "getUserMedia" in html and 'type="file"' in html and "capture=" not in html and "/api/room_photo" in html and "viewport" in html
+    assert "getUserMedia" not in html and 'capture="environment"' in html and 'type="file"' in html and "/api/room_photo" in html and "viewport" in html
 
 
 def test_info_gives_the_phone_link_data(base):
@@ -160,7 +160,13 @@ def test_a_failed_publish_keeps_the_overview(base):
     assert get(base, f"/guard/overview/{it['object_id']}.jpg?t={t}")[0] == 200
 
 
-def test_phone_page_has_camera_flip():
+def test_phone_page_opens_native_camera_app():
     import os
     html = open(os.path.join(os.path.dirname(__file__), "..", "phone.html")).read()
-    assert 'id="flip"' in html and "facing" in html and '"user"' in html
+    assert html.count('capture="environment"') == 2 and "getUserMedia" not in html
+
+
+def test_guard_page_opens_native_camera_app():
+    import os
+    html = open(os.path.join(os.path.dirname(__file__), "..", "guard.html")).read()
+    assert 'class="f-cam"' in html and 'capture="environment"' in html

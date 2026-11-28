@@ -111,7 +111,7 @@ def test_guard_can_add_a_photo_and_dismiss_a_false_alarm(base):
 def test_guard_page_is_served(base):
     html = urllib.request.urlopen(base + "/guard").read().decode()
     assert "/api/guard/login" in html and "viewport" in html
-    assert "getUserMedia" in html and "capture=" not in html and "From photos" in html
+    assert 'capture="environment"' in html and "From photos" in html
     assert "Lost items" in html and "Handed over" in html and "/api/guard/handover" in html and "/api/guard/remove" in html
 
 

@@ -89,7 +89,7 @@ function build(it){
   <label>Note</label><textarea class="f-note" rows="2" placeholder="sticker, name tag, what is inside..."></textarea>
   <label>Photos of the item (several allowed)</label>
   <div class="row"><button type="button" class="b-cam">Take photo</button><button type="button" class="b-pick">From photos</button></div>
-  <input class="f-files" type="file" accept="image/*" multiple hidden>
+  <input class="f-files" type="file" accept="image/*" multiple hidden><input class="f-cam" type="file" accept="image/*" capture="environment" hidden>
   <div class="thumbs"></div>
   <div class="row"><button class="pri">Publish</button><button class="red">False alarm</button></div>`;
   const q=c=>d.querySelector(c);
@@ -98,7 +98,8 @@ function build(it){
   const draw=()=>{const t=q(".thumbs");t.innerHTML="";shots.forEach((u,n)=>{const w=document.createElement("span");w.style.position="relative";
     w.innerHTML=`<img src="${u}" alt=""><b style="position:absolute;top:-4px;right:-4px;background:var(--wa);color:#000;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;cursor:pointer">x</b>`;
     w.querySelector("img").onclick=()=>zoom(u);w.querySelector("b").onclick=()=>{shots.splice(n,1);draw()};t.appendChild(w)})};
-  q(".b-cam").onclick=()=>openCam(u=>{shots.push(u);draw()});
+  q(".b-cam").onclick=()=>q(".f-cam").click();
+  q(".f-cam").onchange=async()=>{for(const f of q(".f-cam").files)shots.push(await shrink(f));q(".f-cam").value="";draw()};
   q(".b-pick").onclick=()=>q(".f-files").click();
   q(".f-files").onchange=async()=>{for(const f of q(".f-files").files)shots.push(await shrink(f));q(".f-files").value="";draw()};
   const pub=d.querySelector(".row:last-child button.pri"),no=d.querySelector(".row:last-child button:not(.pri)");

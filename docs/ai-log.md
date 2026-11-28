@@ -38,3 +38,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: tap Flip camera on a phone or Mac, see the view change.
 - 2026-11-28: asked for front/rear switch on the phone test camera page (/phone). AI added a Flip camera button and a test.
   Human to check: open /phone on the phone and tap Flip camera.
+- 2026-11-28: user wanted the phone own camera app instead of an in-page camera. AI made /phone BEFORE/AFTER and guard "Take photo" open the native camera app (input capture), removed the in-page camera on /phone, updated tests.
+  Human to check: tap Take photo on the phone, camera app opens, photo comes back to the page.
