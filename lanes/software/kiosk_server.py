@@ -39,7 +39,7 @@ import board_logic as BL  # noqa: E402
 
 # Objects the room camera looks for (ONE photo, no before photo). Detector class -> label. COCO has no "tablet": tablets show up
 # as laptop, cell_phone or book, so those are watched too. Everything else in the photo is ignored.
-WATCH = {"laptop": "laptop", "backpack": "bag", "handbag": "bag", "suitcase": "bag", "cell_phone": "phone", "book": "book"}
+WATCH = {"laptop": "laptop", "backpack": "bag", "handbag": "bag", "suitcase": "bag", "cell_phone": "phone", "book": "book", "umbrella": "umbrella"}
 WATCH_MIN_CONF = 0.35
 BW, BH = 160, 120   # grayscale size the board logic works on (same as board_sim)
 

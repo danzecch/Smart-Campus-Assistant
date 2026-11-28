@@ -275,3 +275,12 @@ def test_flag_file_in_data_folder_also_keeps_photos(tmp_path, monkeypatch, campu
         assert os.listdir(tmp_path / "test_photos")
     finally:
         srv.shutdown()
+
+
+def test_umbrella_is_a_watched_item(tmp_path, monkeypatch, campus):
+    srv, base = make(tmp_path, monkeypatch, campus[0], [Detection("umbrella", 0.7, (50, 50, 200, 300))])
+    try:
+        st, r = scan(base)
+        assert r["status"] == "flagged" and r["items"][0]["label"] == "umbrella"
+    finally:
+        srv.shutdown()
