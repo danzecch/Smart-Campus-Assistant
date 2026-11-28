@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/../.." || exit 1
 [ -x .venv/bin/python ] || { PY=$(ls /opt/homebrew/bin/python3.12 /usr/local/bin/python3.12 2>/dev/null | head -1); "${PY:-python3}" -m venv .venv; }
 .venv/bin/pip install -q -r lanes/software/requirements.txt
-start() { lsof -ti :8080 | xargs kill 2>/dev/null; .venv/bin/python lanes/software/kiosk_server.py 8080 >> /tmp/kiosk.log 2>&1 & PID=$!; }
+start() { lsof -ti :8080 | xargs kill 2>/dev/null; KIOSK_HOST=0.0.0.0 .venv/bin/python lanes/software/kiosk_server.py 8080 >> /tmp/kiosk.log 2>&1 & PID=$!; }
 start
 while true; do
   sleep 30

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone camera</title>
+<style>
+:root{--bg:#0f1419;--card:#1a2129;--line:#2a343f;--tx:#e8edf2;--mu:#8fa0b0;--ac:#3ddc97;--wa:#ffb454}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:14px}h1{font-size:20px}
+.btn{display:block;width:100%;margin:10px 0;padding:18px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:inherit;text-align:center;cursor:pointer}
+.btn.pri{background:var(--ac);color:#06210f;border-color:var(--ac);font-weight:700}
+input[type=file]{display:none}select{font:inherit;width:100%;padding:12px;border-radius:12px;background:var(--card);color:var(--tx);border:1px solid var(--line)}
+#msg{margin-top:14px;padding:12px;border-radius:12px;background:var(--card)}.mu{color:var(--mu);font-size:14px}
+img{max-width:100%;border-radius:10px;margin-top:8px}
+</style></head><body><main>
+<h1>Phone as room camera (test)</h1>
+<p class="mu">Prop the phone so it sees the whole room and do not move it between the two photos. This replaces the board camera. Simulated camera, real comparison.</p>
+<select id="room"><option>K1.07</option><option>K1.03</option><option>K1.05</option></select>
+<label class="btn" for="b">1. Take BEFORE photo (empty room)</label><input id="b" type="file" accept="image/*" capture="environment">
+<label class="btn pri" for="a">2. Take AFTER photo (item left)</label><input id="a" type="file" accept="image/*" capture="environment">
+<div id="msg" class="mu">Waiting for the before photo.</div>
+<script>
+const $=id=>document.getElementById(id);
+function small(file){return new Promise(res=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{
+  const s=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;
+  c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.85))};i.src=u})}
+async function send(kind,file){
+  if(!file)return;$("msg").textContent="Sending...";
+  const r=await fetch("/api/room_photo",{method:"POST",body:JSON.stringify({room:$("room").value,kind,image:await small(file)})});
+  const d=await r.json();
+  if(!r.ok)return $("msg").textContent=d.error||"Error";
+  const t={reference_saved:"Before photo saved. Now leave the item in the room and take the AFTER photo.",
+    no_change:"No new item found (light changes are ignored).",photo_discarded:"A face was in the photo: it was thrown away.",
+    flagged:"New item found. The guard has an alert."}[d.status]||d.status;
+  $("msg").innerHTML=t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
+}
+$("b").onchange=e=>send("before",e.target.files[0]);$("a").onchange=e=>send("after",e.target.files[0]);
+</script></main></body></html>

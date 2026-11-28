@@ -5,6 +5,7 @@
   GET  /api/search?q=..  "I lost something": ranked list for a description (&room=, &lost_on=)
   GET  /crops/<id>.jpg   item crop
   POST /api/found        {image: dataURL, category?, note?, room}  "I found something" (camera photo)
+  GET  /phone            a phone as test camera: before photo, after photo
   GET  /guard            phone page for the guard (PIN login, alerts, confirm, publish)
   POST /api/claim        {object_id, name} -> {pickup_code}
 
@@ -30,6 +31,10 @@ import namer  # noqa: E402
 from imagenet_namer import ImageNetNamer  # noqa: E402
 from fewshot import ExampleStore  # noqa: E402
 import lostitems as L  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "board"))
+import board_logic as BL  # noqa: E402
+
+BW, BH = 160, 120   # grayscale size the board logic works on (same as board_sim)
 
 
 ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("KIOSK_CORS_ORIGINS", "https://velxio.dev").split(",") if o.strip()]
@@ -47,6 +52,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
     examples = ExampleStore(root)
     rooms = {}  # latest simulated or real room_state per room
     page = open(os.path.join(HERE, "kiosk.html"), "rb").read()
+    phone_page = open(os.path.join(HERE, "phone.html"), "rb").read()
     guard_page = open(os.path.join(HERE, "guard.html"), "rb").read()
     guard_pin = os.environ.get("KIOSK_GUARD_PIN", "4711")  # demo default, set KIOSK_GUARD_PIN for a real one
     tokens, fails = set(), {"n": 0, "until": 0.0}
@@ -77,6 +83,16 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 rec["label_by"] = "local"
                 cat._write(rec)
         return rec
+
+    def add_flag(f: dict, raw: bytes, to_guard: bool) -> dict:
+        rel = "crops/" + os.path.basename(f["object_id"]) + ".jpg"
+        open(os.path.join(root, rel), "wb").write(raw)
+        crop = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+        rec = cat.add(dict(f, crop_path=rel, photo_deleted=True, color=F.dominant_color(crop), note="", via="room_camera",
+                           status="pending" if to_guard else "found"))
+        return auto_name(rec, raw)
+
+    phone_ref, phone_n = {}, [0]   # room -> grayscale "before" photo, in memory only, never on disk
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -118,6 +134,15 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
             if u.path == "/":
                 return self._send(200, page, "text/html; charset=utf-8")
+            if u.path == "/api/info":
+                import socket
+                try:
+                    c = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); c.connect(("10.255.255.255", 1)); ip = c.getsockname()[0]; c.close()
+                except OSError:
+                    ip = None
+                return self._send(200, {"lan_ip": ip, "port": self.server.server_address[1]})
+            if u.path == "/phone":
+                return self._send(200, phone_page, "text/html; charset=utf-8")
             if u.path == "/guard":
                 return self._send(200, guard_page, "text/html; charset=utf-8")
             if u.path == "/api/guard/alerts":
@@ -189,13 +214,36 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     assert f["object_id"] and f["room_id"] and f["label"] and raw[:2] == b"\xff\xd8"
                 except Exception:
                     return self._send(400, {"error": "bad flag"})
-                rel = "crops/" + os.path.basename(f["object_id"]) + ".jpg"
-                open(os.path.join(root, rel), "wb").write(raw)
-                crop = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
-                rec = cat.add(dict(f, crop_path=rel, photo_deleted=True, color=F.dominant_color(crop),
-                                   note="", via="room_camera",
-                                   status="pending" if b.get("to_guard") else "found"))
-                return self._send(200, {"item": auto_name(rec, raw)})
+                return self._send(200, {"item": add_flag(f, raw, bool(b.get("to_guard")))})
+            if self.path == "/api/room_photo":  # a phone as test camera. SIMULATED camera, REAL board logic
+                room, kind = str(b.get("room") or "K1.07"), b.get("kind")
+                if kind not in ("before", "after"):
+                    return self._send(400, {"error": "kind must be before or after"})
+                try:
+                    img = cv2.imdecode(np.frombuffer(base64.b64decode(b["image"].split(",", 1)[1]), np.uint8), cv2.IMREAD_COLOR)
+                    assert img is not None
+                except Exception:
+                    return self._send(400, {"error": "bad image"})
+                g = cv2.GaussianBlur(cv2.cvtColor(cv2.resize(img, (BW, BH), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY), (3, 3), 0).tobytes()
+                if kind == "before":
+                    phone_ref[room] = g
+                    return self._send(200, {"status": "reference_saved"})
+                if room not in phone_ref:
+                    return self._send(409, {"error": "take the before photo first"})
+                if F.face_boxes(img):
+                    return self._send(200, {"status": "photo_discarded", "reason": "face", "photo_deleted": True})
+                box = BL.changed_box(phone_ref[room], g, BW, BH)
+                if not box:
+                    return self._send(200, {"status": "no_change", "photo_deleted": True})
+                x, y, w, h = box
+                sx, sy = img.shape[1] / BW, img.shape[0] / BH
+                crop = img[int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
+                phone_n[0] += 1
+                f = {"object_id": f"ph-{int(time.time())}-{phone_n[0]}", "room_id": room, "label": "unknown",
+                     "x_m": round((x + w / 2) / BW * BL.ROOM_W_M, 2), "y_m": round((y + h / 2) / BH * BL.ROOM_D_M, 2),
+                     "first_seen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "phone"}
+                it = add_flag(f, cv2.imencode(".jpg", crop)[1].tobytes(), True)
+                return self._send(200, {"status": "flagged", "photo_deleted": True, "box": box, "item": it})
             if self.path == "/api/guard/login":
                 if time.time() < fails["until"]:
                     return self._send(429, {"error": "too many tries, wait 30 s"})

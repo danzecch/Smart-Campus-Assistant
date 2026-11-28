@@ -24,7 +24,7 @@ video,canvas.snap{width:100%;max-width:640px;border-radius:14px;background:#000;
 <header><b>Lost and found</b>
 <button id="tl" class="pri">I lost something</button><button id="tf">I found something</button></header>
 <main>
-<section id="live"><div id="rs" class="mu">Room cameras: waiting for data...</div><div class="grid" id="feed"></div></section>
+<section id="live"><div id="lan" class="mu"></div><div id="rs" class="mu">Room cameras: waiting for data...</div><div class="grid" id="feed"></div></section>
 <section id="lost">
  <h2>I lost something</h2>
  <p class="mu">Describe it in your own words (English, Deutsch, Italiano). Example: "black bag", "blaue Flasche", "zaino nero".</p>
@@ -95,6 +95,7 @@ $("save").onclick=async()=>{$("fmsg").textContent="Saving...";const r=await fetc
  if(r.ok){$("fmsg").innerHTML=`<span class="ok">Saved. Thank you! Please hand the item in at the desk.</span><div class="grid">${card({item:d.item})}</div>`.replace(/<button[^>]*claim[^>]*>This is mine<\/button>/,"")}
  else $("fmsg").innerHTML=`<span class="warn">${"We could not see an item. Hold it in front of the camera and try again."}</span>`}
 
+fetch("/api/info").then(r=>r.json()).then(d=>{if(d.lan_ip)$("lan").innerHTML="Phone camera: <b>http://"+d.lan_ip+":"+d.port+"/phone</b> · Guard: <b>http://"+d.lan_ip+":"+d.port+"/guard</b>"}).catch(()=>{});
 const seen=new Set();let first=true;
 async function poll(){try{
  const rs=(await (await fetch("/api/room_states")).json()).rooms;

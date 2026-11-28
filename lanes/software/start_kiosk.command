@@ -9,4 +9,4 @@ fi
 .venv/bin/pip install -q -r lanes/software/requirements.txt
 lsof -ti :8080 | xargs kill 2>/dev/null
 (sleep 2; open http://localhost:8080) &
-exec .venv/bin/python lanes/software/kiosk_server.py 8080
+KIOSK_HOST=0.0.0.0 exec .venv/bin/python lanes/software/kiosk_server.py 8080
