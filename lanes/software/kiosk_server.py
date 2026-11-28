@@ -6,6 +6,7 @@
   GET  /crops/<id>.jpg   item crop
   POST /api/found        {image: dataURL, category?, note?, room}  "I found something" (camera photo)
   GET  /phone            a phone as test camera: before photo, after photo
+  GET  /api/guard/items  (guard) stored list or ?view=history; POST /api/guard/handover, /api/guard/remove
   GET  /guard            phone page for the guard (PIN login, alerts, confirm, publish)
   POST /api/claim        {object_id, name} -> {pickup_code}
 
@@ -101,6 +102,17 @@ def start_tunnel(port: int, binary: str = TUNNEL_BIN, restart_s: float = 5.0):
     return first
 
 
+def purge_id_photos(root: str, days: int = 30):
+    """AAU card photos are personal data: they live in private/ only and are deleted after `days`."""
+    d = os.path.join(root, "private")
+    if not os.path.isdir(d):
+        return
+    for f in os.listdir(d):
+        p = os.path.join(d, f)
+        if f.startswith("id-") and os.path.isfile(p) and time.time() - os.path.getmtime(p) > days * 86400:
+            os.remove(p)
+
+
 def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
     cat = F.Catalog(root)
     det = detector or L.OnnxDetector()
@@ -149,6 +161,8 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
         return auto_name(rec, raw)
 
     os.makedirs(os.path.join(root, "private"), exist_ok=True)
+    purge_id_photos(root)
+    id_path = lambda oid: os.path.join(root, "private", "id-" + os.path.basename(oid) + ".jpg")  # noqa: E731
     ov_path = lambda oid: os.path.join(root, "private", "overview-" + os.path.basename(oid) + ".jpg")  # noqa: E731
 
     def overview(before, after, box, oid):
@@ -216,6 +230,31 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
             if u.path == "/":
                 return self._send(200, page, "text/html; charset=utf-8")
+            if u.path == "/api/guard/items":
+                if not guard_ok(self):
+                    return self._send(401, {"error": "login first"})
+                now = dt.datetime.now()
+                if one("view") == "history":
+                    rows = sorted((i for i in cat.items() if i.get("status") == "returned"),
+                                  key=lambda i: i.get("returned_at", ""), reverse=True)
+                else:
+                    rows = sorted((i for i in cat.items() if i.get("status") in ("found", "claimed")),
+                                  key=lambda i: i.get("first_seen", ""))     # oldest first: those are the ones to clear out
+                out = []
+                for i in rows:
+                    try:
+                        age = (now - dt.datetime.fromisoformat((i.get("first_seen") or "")[:10])).days
+                    except ValueError:
+                        age = 0
+                    out.append(dict(i, age_days=max(age, 0)))
+                return self._send(200, {"items": out})
+            if u.path.startswith("/guard/idphoto/"):
+                if one("t") not in tokens:
+                    return self._send(401, {"error": "login first"})
+                p = id_path(u.path.rsplit("/", 1)[-1].removesuffix(".jpg"))
+                if not os.path.isfile(p):
+                    return self._send(404, {"error": "gone"})
+                return self._send(200, open(p, "rb").read(), "image/jpeg")
             if u.path.startswith("/guard/overview/"):
                 if one("t") not in tokens:
                     return self._send(401, {"error": "login first"})
@@ -348,6 +387,41 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 if fails["n"] >= 5:
                     fails["n"], fails["until"] = 0, time.time() + 30
                 return self._send(401, {"error": "wrong pin"})
+            if self.path in ("/api/guard/handover", "/api/guard/remove"):
+                if not guard_ok(self):
+                    return self._send(401, {"error": "login first"})
+                rec = next((i for i in cat.items() if i["object_id"] == str(b.get("object_id"))
+                            and i.get("status") in ("found", "claimed")), None)
+                if rec is None:
+                    return self._send(404, {"error": "no such item"})
+                now = dt.datetime.now().isoformat(timespec="minutes")
+                if self.path.endswith("remove"):
+                    rec = dict(rec, status="removed", removed_at=now, remove_reason=str(b.get("reason") or "")[:80])
+                    cat._write(rec)
+                    return self._send(200, {"item": rec})
+                if str(b.get("code") or "") and rec.get("pickup_code") and str(b["code"]) != rec["pickup_code"]:
+                    return self._send(400, {"error": "wrong pickup code"})
+                when = str(b.get("handed_at") or now)
+                try:
+                    when = dt.datetime.fromisoformat(when).isoformat(timespec="minutes")
+                except ValueError:
+                    return self._send(400, {"error": "bad date"})
+                card = None
+                if b.get("id_photo"):
+                    try:
+                        card = cv2.imdecode(np.frombuffer(base64.b64decode(b["id_photo"].split(",", 1)[1]), np.uint8), cv2.IMREAD_COLOR)
+                        assert card is not None
+                    except Exception:
+                        return self._send(400, {"error": "bad image"})
+                    sc = 1280 / max(card.shape[:2])
+                    if sc < 1:
+                        card = cv2.resize(card, None, fx=sc, fy=sc)
+                rec = dict(rec, status="returned", returned_at=when, returned_to=str(b.get("taker") or "").strip()[:60],
+                           id_photo=card is not None)
+                if card is not None:
+                    cv2.imwrite(id_path(rec["object_id"]), card, [cv2.IMWRITE_JPEG_QUALITY, 88])   # NOT blurred: it is the proof
+                cat._write(rec)
+                return self._send(200, {"item": rec})
             if self.path in ("/api/guard/publish", "/api/guard/dismiss"):
                 if not guard_ok(self):
                     return self._send(401, {"error": "login first"})

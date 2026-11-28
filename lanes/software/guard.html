@@ -14,6 +14,7 @@ button{cursor:pointer}button.pri{background:var(--ac);color:#06210f;border-color
 #ov{position:fixed;inset:0;background:#000e;overflow:auto;z-index:9}#ov[hidden]{display:none}#cam{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}#cam[hidden]{display:none}#ov img{display:block;width:100vw;margin:auto;position:relative;top:50%;transform:translateY(-50%);cursor:zoom-in}#ov.z img{width:300vw;top:0;transform:none;cursor:zoom-out}
 #new{background:var(--wa);color:#2b1700;font-weight:700;border-radius:12px;padding:12px;margin:8px 0}#new[hidden]{display:none}
 label{display:block;font-size:13px;color:var(--mu);margin-top:6px}.card img.main{cursor:zoom-in}
+.old{color:var(--wa);font-weight:700}.hform{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
 .mu{color:var(--mu);font-size:14px}.row{display:flex;gap:8px}.row>*{flex:1}
 </style></head><body><main>
 <h1>Guard: items left in rooms</h1>
@@ -21,7 +22,10 @@ label{display:block;font-size:13px;color:var(--mu);margin-top:6px}.card img.main
 <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
 <button class="pri" id="go">Log in</button></div>
 <datalist id="colors"></datalist>
-<div id="app" hidden><div id="new" hidden></div><div class="mu" id="stat"></div><div id="list"></div>
+<div id="app" hidden><div class="row" id="tabs"><button data-t="alerts" class="pri">Alerts</button><button data-t="stored">Lost items</button><button data-t="history">Handed over</button></div>
+<div id="new" hidden></div>
+<div id="pAlerts"><div class="mu" id="stat"></div><div id="list"></div></div>
+<div id="pItems" hidden><input id="q" placeholder="Search: bag, black, Nike, K1.07..."><div class="mu" id="istat"></div><div id="ilist"></div></div>
 <button id="out">Log out</button></div>
 <div id="cam" hidden>
 <video id="cv" autoplay playsinline muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video>
@@ -113,6 +117,78 @@ async function load(){
   for(const [id,el] of shown)if(!ids.has(id)){el.remove();shown.delete(id)}
   for(const it of a)if(!shown.has(it.object_id)){const el=build(it);shown.set(it.object_id,el);$("list").appendChild(el)}
 }
+
+// ---------------------------------------------------------------- the list of everything stored
+let tab="alerts",items=[];
+function fmt(t){return (t||"").replace("T"," ").replace("Z","")}
+async function loadItems(force){
+  if(tab==="alerts")return;
+  if(!force&&document.querySelector(".hform"))return;           // never wipe a form the guard is filling
+  const r=await api("/api/guard/items?view="+tab);
+  if(r.s===401){token="";show(false);return}
+  items=r.j.items||[];renderItems();
+}
+function renderItems(){
+  const q=($("q").value||"").toLowerCase().trim(),L=$("ilist");L.innerHTML="";
+  const rows=items.filter(i=>!q||[i.label,i.brand,i.color,i.note,i.room_id,i.claimed_by,i.returned_to].join(" ").toLowerCase().includes(q));
+  $("istat").textContent=rows.length+(tab==="stored"?" stored (oldest first)":" handed over");
+  for(const it of rows){
+    const d=document.createElement("div");d.className="card";
+    const old=tab==="stored"&&it.age_days>=30;
+    d.innerHTML=`<div class="row" style="align-items:flex-start"><img class="main" src="/${it.crop_path}" alt="" style="max-height:110px;flex:0 0 38%"><div style="flex:1">
+      <b>${esc(it.label||"item")}</b> ${it.brand?esc(it.brand):""} <span class="mu">${esc(it.color||"")}</span><br>
+      <span class="mu">${esc(it.room_id)} · found ${esc((it.first_seen||"").slice(0,10))}</span><br>
+      ${tab==="stored"?`<span class="${old?"old":"mu"}">${it.age_days} days${old?" (old)":""}</span>`:`<span class="mu">given ${esc(fmt(it.returned_at))} to ${esc(it.returned_to||"?")}</span>`}
+      ${it.status==="claimed"?`<br><b>Claimed by ${esc(it.claimed_by)}</b> <span class="mu">code ${esc(it.pickup_code)}</span>`:""}
+      ${it.note?`<br><span class="mu">${esc(it.note)}</span>`:""}</div></div><div class="act"></div>`;
+    d.querySelector(".main").onclick=()=>zoom("/"+it.crop_path);
+    const act=d.querySelector(".act");
+    if(tab==="stored"){
+      act.innerHTML=`<div class="row"><button class="pri bh">Handed over</button><button class="br">Remove</button></div>`;
+      act.querySelector(".bh").onclick=()=>handForm(d,it);
+      act.querySelector(".br").onclick=()=>remForm(d,it);
+    }else if(it.id_photo){
+      act.innerHTML=`<button class="bc">Show ID photo</button>`;
+      act.querySelector(".bc").onclick=()=>zoom(`/guard/idphoto/${it.object_id}.jpg?t=${token}`);
+    }
+    L.appendChild(d);
+  }
+}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function nowLocal(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}
+function handForm(card,it){
+  const act=card.querySelector(".act");let card_img=null;
+  act.innerHTML=`<div class="hform"><label>Who took it (name)</label><input class="h-name" value="${esc(it.claimed_by||"")}">
+  ${it.pickup_code?`<label>Pickup code (ask the person)</label><input class="h-code" inputmode="numeric" placeholder="6 digits">`:""}
+  <label>Date and time</label><input class="h-when" type="datetime-local" value="${nowLocal()}">
+  <label>Photo of the AAU card (or of the person)</label>
+  <div class="row"><button type="button" class="hc">Take photo</button><button type="button" class="hp">From photos</button></div>
+  <input class="hf" type="file" accept="image/*" hidden><div class="thumbs"></div>
+  <div class="row"><button class="pri hs">Confirm handover</button><button class="hx">Cancel</button></div></div>`;
+  const q=c=>act.querySelector(c),show1=()=>{const t=q(".thumbs");t.innerHTML="";if(card_img){const i=document.createElement("img");i.src=card_img;i.onclick=()=>zoom(card_img);t.appendChild(i)}};
+  q(".hc").onclick=()=>openCam(u=>{card_img=u;show1();closeCam()});
+  q(".hp").onclick=()=>q(".hf").click();
+  q(".hf").onchange=async()=>{if(q(".hf").files[0]){card_img=await shrink(q(".hf").files[0]);show1()}};
+  q(".hx").onclick=()=>loadItems(true);
+  q(".hs").onclick=async()=>{
+    const body={object_id:it.object_id,taker:q(".h-name").value,handed_at:q(".h-when").value||nowLocal(),code:q(".h-code")?q(".h-code").value:"",id_photo:card_img||undefined};
+    const r=await api("/api/guard/handover",body);
+    $("err").textContent=r.s===200?"":"Could not save: "+(r.j.error||r.s);loadItems(true)};
+}
+function remForm(card,it){
+  const act=card.querySelector(".act");
+  act.innerHTML=`<div class="hform"><label>Reason</label><select class="r-why"><option>too old, nobody came</option><option>handed to the office</option><option>thrown away</option><option>other</option></select>
+  <div class="row"><button class="pri rs">Remove from list</button><button class="rx">Cancel</button></div></div>`;
+  act.querySelector(".rx").onclick=()=>loadItems(true);
+  act.querySelector(".rs").onclick=async()=>{const r=await api("/api/guard/remove",{object_id:it.object_id,reason:act.querySelector(".r-why").value});
+    $("err").textContent=r.s===200?"":"Could not remove: "+(r.j.error||r.s);loadItems(true)};
+}
+function setTab(t){tab=t;
+  for(const b of document.querySelectorAll("#tabs button"))b.classList.toggle("pri",b.dataset.t===t);
+  $("pAlerts").hidden=t!=="alerts";$("pItems").hidden=t==="alerts";loadItems(true)}
+for(const b of document.querySelectorAll("#tabs button"))b.onclick=()=>setTab(b.dataset.t);
+$("q").oninput=renderItems;
+setInterval(()=>loadItems(false),30000);
 $("go").onclick=login;$("pin").onkeydown=e=>{if(e.key==="Enter")login()};
 $("out").onclick=()=>{token="";try{sessionStorage.removeItem("gt")}catch(e){}show(false)};
 COLORS.forEach(c=>{const o=document.createElement('option');o.value=c;$('colors').appendChild(o)});

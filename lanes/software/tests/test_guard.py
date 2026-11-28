@@ -44,6 +44,14 @@ def base(tmp_path, monkeypatch):
     srv.shutdown()
 
 
+def get(base, path):
+    try:
+        r = urllib.request.urlopen(base + path)
+        return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+
+
 def flag(base, oid="brd-1", to_guard=True):
     f = {"object_id": oid, "room_id": "K1.07", "label": "unknown", "x_m": 1, "y_m": 2,
          "first_seen": "2026-11-28T12:00:00Z", "crop_path": "x", "photo_deleted": True}
@@ -104,6 +112,7 @@ def test_guard_page_is_served(base):
     html = urllib.request.urlopen(base + "/guard").read().decode()
     assert "/api/guard/login" in html and "viewport" in html
     assert "getUserMedia" in html and "capture=" not in html and "From photos" in html
+    assert "Lost items" in html and "Handed over" in html and "/api/guard/handover" in html and "/api/guard/remove" in html
 
 
 def test_publish_with_several_images_brand_color_and_date(base):
@@ -133,3 +142,74 @@ def test_publish_defaults_to_today_and_rejects_bad_input(base):
     assert call(base, "/api/items")[1]["items"] == []                 # nothing half published
     s, r = call(base, "/api/guard/publish", {"object_id": "brd-1"}, t)
     assert r["item"]["found_on"] == datetime.date.today().isoformat()
+
+
+# ---------------------------------------------------------------- the list, handover, removal
+def stored_item(base, oid="x1", claim=False):
+    flag(base, oid)
+    t = login(base)[1]["token"]
+    call(base, "/api/guard/publish", {"object_id": oid, "label": "bag", "brand": "Eastpak"}, t)
+    if claim:
+        return t, call(base, "/api/claim", {"object_id": oid, "name": "Ada"})[1]["pickup_code"]
+    return t, None
+
+
+def test_guard_sees_the_whole_list_and_students_do_not_need_a_login_for_theirs(base):
+    t, _ = stored_item(base, "a")
+    stored_item(base, "b")
+    assert call(base, "/api/guard/items?view=stored")[0] == 401
+    s, r = call(base, "/api/guard/items?view=stored", token=t)
+    ids = [i["object_id"] for i in r["items"]]
+    assert s == 200 and sorted(ids) == ["a", "b"] and all("age_days" in i for i in r["items"])
+
+
+def test_claimed_items_show_who_claimed_and_the_code(base):
+    t, code = stored_item(base, "c", claim=True)
+    it = call(base, "/api/guard/items?view=stored", token=t)[1]["items"][0]
+    assert it["status"] == "claimed" and it["claimed_by"] == "Ada" and it["pickup_code"] == code
+
+
+def test_handover_saves_time_name_and_the_id_photo(base, tmp_path):
+    t, code = stored_item(base, "h", claim=True)
+    assert call(base, "/api/guard/handover", {"object_id": "h", "code": "000000"}, t)[0] == 400   # wrong code
+    body = {"object_id": "h", "taker": "Ada Lovelace", "handed_at": "2026-11-28T16:40", "id_photo": url(jpeg()), "code": code}
+    s, r = call(base, "/api/guard/handover", body, t)
+    it = r["item"]
+    assert s == 200 and it["status"] == "returned" and it["returned_at"] == "2026-11-28T16:40" and it["returned_to"] == "Ada Lovelace"
+    assert get(base, f"/guard/idphoto/h.jpg?t={t}")[0] == 200
+    assert get(base, "/guard/idphoto/h.jpg")[0] == 401                                           # card photo is never public
+    assert call(base, "/api/items")[1]["items"] == [] and call(base, "/api/search?q=bag")[1]["results"] == []
+    assert call(base, "/api/guard/items?view=stored", token=t)[1]["items"] == []
+    hist = call(base, "/api/guard/items?view=history", token=t)[1]["items"]
+    assert [i["object_id"] for i in hist] == ["h"]
+    assert call(base, "/api/guard/handover", {"object_id": "h"}, t)[0] == 404                   # cannot hand over twice
+
+
+def test_handover_defaults_to_now_and_rejects_bad_date_or_photo(base):
+    t, _ = stored_item(base, "d")
+    assert call(base, "/api/guard/handover", {"object_id": "d", "handed_at": "tomorrow-ish"}, t)[0] == 400
+    assert call(base, "/api/guard/handover", {"object_id": "d", "id_photo": "junk"}, t)[0] == 400
+    assert len(call(base, "/api/guard/items?view=stored", token=t)[1]["items"]) == 1             # nothing half done
+    s, r = call(base, "/api/guard/handover", {"object_id": "d", "taker": ""}, t)
+    assert s == 200 and len(r["item"]["returned_at"]) == 16                                      # YYYY-MM-DDTHH:MM
+    assert call(base, "/api/guard/handover", {"object_id": "zz"}, "nope")[0] == 401
+
+
+def test_guard_can_remove_an_old_item(base):
+    t, _ = stored_item(base, "o")
+    s, r = call(base, "/api/guard/remove", {"object_id": "o", "reason": "too old"}, t)
+    assert s == 200 and r["item"]["status"] == "removed" and r["item"]["remove_reason"] == "too old"
+    assert call(base, "/api/items")[1]["items"] == [] and call(base, "/api/guard/items?view=stored", token=t)[1]["items"] == []
+    assert call(base, "/api/guard/remove", {"object_id": "o"}, t)[0] == 404
+    assert call(base, "/api/guard/remove", {"object_id": "o"}, "nope")[0] == 401
+
+
+def test_old_id_photos_are_purged(tmp_path):
+    import os
+    import time
+    os.makedirs(tmp_path / "private")
+    old, new = tmp_path / "private" / "id-old.jpg", tmp_path / "private" / "id-new.jpg"
+    old.write_bytes(b"x"), new.write_bytes(b"x")
+    os.utime(old, (time.time() - 40 * 86400,) * 2)
+    K.purge_id_photos(str(tmp_path), days=30)
+    assert not old.exists() and new.exists()
