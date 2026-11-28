@@ -215,3 +215,16 @@ def test_old_id_photos_are_purged(tmp_path):
     os.utime(old, (time.time() - 40 * 86400,) * 2)
     K.purge_id_photos(str(tmp_path), days=30)
     assert not old.exists() and new.exists() and not ov.exists()
+
+
+def test_simulated_aau_login_accepts_only_aau_addresses(base):
+    st, d = call(base, "/api/aau_login", {"email": "Maria.Rossi@edu.aau.at"})
+    assert st == 200 and d["email"] == "maria.rossi@edu.aau.at" and d["name"] == "Maria Rossi" and d["simulated"] is True
+    assert call(base, "/api/aau_login", {"email": "x@gmail.com"})[0] == 400
+    assert call(base, "/api/aau_login", {"email": "x@edu.aau.at.evil.com"})[0] == 400
+    assert call(base, "/api/aau_login", {})[0] == 400
+
+
+def test_kiosk_page_has_aau_sign_in(base):
+    html = urllib.request.urlopen(base + "/").read().decode()
+    assert "Sign in with AAU" in html and "/api/aau_login" in html and "simulated" in html.lower()

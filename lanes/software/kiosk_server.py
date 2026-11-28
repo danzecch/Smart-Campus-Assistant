@@ -17,6 +17,7 @@ import datetime as dt
 import secrets
 import time
 import json
+import re
 import os
 import sys
 import urllib.parse
@@ -494,6 +495,12 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     return self._send(200, {"item": cat.relabel(str(b.get("object_id")), b["label"])})
                 except KeyError:
                     return self._send(404, {"error": "unknown item"})
+            if self.path == "/api/aau_login":  # SIMULATED single sign-on: only checks the AAU address, no password, nothing stored
+                m = re.fullmatch(r"([a-z0-9._-]{1,40})@(edu\.)?aau\.at", str(b.get("email") or "").strip().lower())
+                if not m:
+                    return self._send(400, {"error": "Use your AAU address (name@edu.aau.at)"})
+                name = " ".join(w.capitalize() for w in re.split(r"[._-]+", m.group(1)) if w)
+                return self._send(200, {"email": m.group(0), "name": name, "simulated": True})
             if self.path == "/api/claim":
                 try:
                     code = cat.claim(str(b.get("object_id")), str(b.get("name") or "")[:60])

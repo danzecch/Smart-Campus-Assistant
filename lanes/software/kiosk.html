@@ -22,7 +22,7 @@ video,canvas.snap{width:100%;max-width:640px;border-radius:14px;background:#000;
 #ov{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}#ov.hide{display:none}#ov img{max-width:94vw;max-height:92vh}
 </style></head><body>
 <header><b>Lost and found</b>
-<button id="tl" class="pri">I lost something</button><button id="tf">I found something</button></header>
+<button id="tl" class="pri">I lost something</button><button id="tf">I found something</button><button id="aau" title="Simulated sign-in, no password">Sign in with AAU</button></header>
 <main>
 <section id="live"><div id="lan" class="mu"></div><div id="rs" class="mu">Room cameras: waiting for data...</div><div class="grid" id="feed"></div></section>
 <section id="lost">
@@ -73,7 +73,15 @@ async function search(){const text=[lcol,lcat,$("q").value].filter(Boolean).join
 $("go").onclick=search;$("q").onkeydown=e=>{if(e.key==="Enter")search()};
 document.addEventListener("change",async e=>{const s=e.target.closest(".nameit");if(!s||!s.value)return;
  await fetch("/api/label",{method:"POST",body:JSON.stringify({object_id:s.dataset.id,label:s.value})});poll();if($("q").value||lcat||lcol)search()});
-$("res").onclick=async e=>{const b=e.target.closest(".claim");if(!b)return;const name=prompt("Your name for the pick-up desk:");if(!name)return;
+
+let me=null;try{me=JSON.parse(sessionStorage.getItem("aau")||"null")}catch(e){}
+function paintMe(){$("aau").textContent=me?me.name+" (sign out)":"Sign in with AAU"}
+$("aau").onclick=async()=>{if(me){me=null;sessionStorage.removeItem("aau");return paintMe()}
+ const email=prompt("AAU email (simulated sign-in, no password):","name@edu.aau.at");if(!email)return;
+ const r=await fetch("/api/aau_login",{method:"POST",body:JSON.stringify({email})});const d=await r.json();
+ if(!r.ok)return alert(d.error);me=d;sessionStorage.setItem("aau",JSON.stringify(d));paintMe()};
+paintMe();
+$("res").onclick=async e=>{const b=e.target.closest(".claim");if(!b)return;const name=me?me.name+" <"+me.email+">":prompt("Your name for the pick-up desk:");if(!name)return;
  const r=await fetch("/api/claim",{method:"POST",body:JSON.stringify({object_id:b.dataset.id,name})});const d=await r.json();
  b.parentElement.innerHTML=r.ok?`<span class="mu">Show this code at the desk</span><div class="code">${esc(d.pickup_code)}</div>`:`<span class="warn">${esc(d.error)}</span>`}
 let facing="environment";

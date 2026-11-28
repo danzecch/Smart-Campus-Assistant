@@ -46,3 +46,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: tap Take photo on the phone, camera app opens, photo comes back to the page.
 - 2026-11-28: /phone status unclear ("Uploading..." stayed after the upload worked). AI added a sticky status banner (green SENT / red NOT sent), errors shown, gallery tucked into a small collapsed section.
   Human to check: take two photos on the phone, banner at top turns green with SENT.
+- 2026-11-28: user asked for AAU account sign-in; AI had only proposed it and waited. Built a SIMULATED sign-in (@aau.at/@edu.aau.at address only, no password, nothing stored, session only) as a header button; claims use the signed-in identity instead of the name prompt. Not required to browse.
+  Human to check: tap Sign in with AAU, then claim an item. SPEC owner to decide if real SSO is wanted.
