@@ -43,6 +43,7 @@ WATCH = {"laptop": "laptop", "backpack": "bag", "handbag": "bag", "suitcase": "b
          "bottle": "bottle", "cup": "cup", "wine_glass": "cup", "keyboard": "keyboard", "mouse": "mouse", "remote": "remote",
          "scissors": "scissors", "teddy_bear": "teddy bear", "tie": "tie", "sports_ball": "ball"}
 WATCH_MIN_CONF = 0.35
+BOOT = secrets.token_hex(4)   # new on every kiosk start: a bridge that sees it change knows confirm_id counting started over
 
 
 def _inside(a, b):
@@ -515,12 +516,14 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             if u.path == "/api/search":
                 res = F.search(cat.items(), one("q") or "", room=one("room"), lost_on=one("lost_on"))
                 return self._send(200, {"results": res})
+            if u.path == "/velxio_bridge.js":   # load into the Velxio tab with one <script> tag (always the current version)
+                return self._send(200, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "board", "velxio_bridge.js"), "rb").read(), "application/javascript")
             if u.path == "/admin_toasts.js":   # one <script> line in the campus admin page shows the pop-ups
                 return self._send(200, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "board", "admin_toasts.js"), "rb").read(), "application/javascript")
             if u.path == "/api/scan_status":
                 return self._send(200, {"scans": scan_log[-10:]})
             if u.path == "/api/room_states":
-                return self._send(200, {"rooms": {r: dict(v, confirm_id=confirm.get(r, 0)) for r, v in rooms.items()}})
+                return self._send(200, {"boot": BOOT, "rooms": {r: dict(v, confirm_id=confirm.get(r, 0)) for r, v in rooms.items()}})
             if u.path.startswith("/crops/"):
                 name = os.path.basename(u.path)
                 p = os.path.join(root, "crops", name)

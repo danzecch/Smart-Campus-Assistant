@@ -353,3 +353,13 @@ def test_real_detector_finds_the_ball_on_the_chair_with_the_bigger_model(tmp_pat
         assert r["status"] == "flagged" and r["items"][0]["detector"] == "sports_ball" and r["items"][0]["confidence"] >= 0.9
     finally:
         srv.shutdown()
+
+
+def test_room_states_has_a_boot_id_so_a_bridge_notices_a_restart(kiosk):
+    a = call(kiosk, "/api/room_states")[1]
+    assert a["boot"] and a["boot"] == call(kiosk, "/api/room_states")[1]["boot"]
+
+
+def test_bridge_script_is_served(kiosk):
+    import urllib.request
+    assert "boot" in urllib.request.urlopen(kiosk + "/velxio_bridge.js").read().decode()

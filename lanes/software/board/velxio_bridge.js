@@ -71,12 +71,14 @@
       await new Promise(res => setTimeout(res, gapMs));
     }
   }
-  let lastConfirm = null;
+  let lastConfirm = null, boot = null;
   async function confirmTick() {
     send("/api/device_camera", { room: "K1.07" });   // tells the kiosk: this board is the camera
     try {
-      const st = (await (await fetch(KIOSK + "/api/room_states")).json()).rooms["K1.07"];
-      if (!st) return;
+      const js = await (await fetch(KIOSK + "/api/room_states")).json();
+      const st = js.rooms["K1.07"];
+      if (js.boot !== boot) { boot = js.boot; lastConfirm = null; }   // the kiosk restarted (e.g. after an update): its counter started over
+      if (!st) { if (lastConfirm === null) lastConfirm = 0; return; }
       if (lastConfirm === null) { lastConfirm = st.confirm_id || 0; return; }   // what happened before the bridge started is not replayed
       if ((st.confirm_id || 0) > lastConfirm) {   // the server decided "room is free" (booking released): the board takes ONE picture
         lastConfirm = st.confirm_id;

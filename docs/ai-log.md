@@ -90,3 +90,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: try 2 props live.
 - 2026-11-28 asked: basketball test. AI: YOLOv8s finds the basketball at 0.97, YOLOv8n finds nothing; kiosk now uses models/yolov8s.onnx (45 MB) when present, n as fallback; real-photo test added. 25 tests pass.
   Human check: run the cycle with the ball again, expect "sports_ball" item and mail.
+- 2026-11-28 found: after a kiosk restart (update) confirm_id counts from 0 again, so the running bridge ignored the release and no photo was taken. AI: /api/room_states carries a boot id, bridge resets when it changes, bridge served at /velxio_bridge.js; 27 tests pass.
+  Human check: cycle again, photo must be taken right after the release.
