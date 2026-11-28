@@ -27,3 +27,8 @@ Velxio tab (https://velxio.dev) -> your kiosk on http://localhost:8080, through 
 2. Open the Velxio example, paste `room_node_velxio.ino` as described above, press play.
 3. Paste `board/velxio_bridge.js` in the Velxio tab console (Chrome may ask to allow local network access: Allow).
 4. Open http://localhost:8080 in another tab. The live strip shows the simulated room state. Serial box: `e` room empties, `o` someone enters, `s` button. After the gate, `s` sends the photo and the item appears in the list.
+
+## Live test 2026-11-28 (Velxio tab -> bridge -> kiosk on the Mac)
+- Autostart installed (launchd agent). The Mac pulls new code within 30 s and restarts the kiosk.
+- Kiosk tab shows the simulated room state ("K1.07 empty, camera locked, simulated"), posted by the bridge (HTTP 200).
+- Button `s` after the gate: the JPEG from the simulated camera (webcam, QVGA) reached the kiosk through the bridge; the kiosk answered `no_item` (HTTP 422) for that frame. Not yet checked what the camera saw. Next: hold the item close and large, press `s` again.
