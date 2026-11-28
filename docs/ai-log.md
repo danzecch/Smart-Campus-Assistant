@@ -68,3 +68,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: on the Mac, run campus_app against broker.hivemq.com (this container cannot reach it) and see "board online" in /admin; fill in SMTP in campus_app/.env.
 - 2026-11-28: teammate branch (campus website + kiosk hook) merged into lane/software after 185 tests passed; AI added .tools/campus_url switch + use_campus_site.command (no terminal on the Mac).
   Human to check: run the campus site on the Mac, double-click use_campus_site.command, publish an item as the guard, the booker gets the email.
+- 2026-11-28: asked that the room scan runs by itself when the admin page says the room is empty, email the booker, guard only at end of day. AI: kiosk runs a SIMULATED camera on room_state camera=open (real board logic), items wait, booker emailed via campus_app, end-of-day alerts the guard if unclaimed, 9 tests.
+  Human to check: admin demo "1 person" then "empty room" replay, see the email outbox, then POST /api/end_of_day and look at the guard alerts.

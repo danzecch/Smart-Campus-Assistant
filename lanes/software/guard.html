@@ -81,7 +81,7 @@ let known=null;
 const shown=new Map();   // cards already on screen: never rebuilt while the guard types
 function build(it){
   const d=document.createElement("div");d.className="card";
-  d.innerHTML=`${it.has_overview?`<div class="mu">Red box = where the new item is. Tap the picture to zoom and compare before and after.</div><img class="ovw" src="/guard/overview/${it.object_id}.jpg?t=${token}" alt="room before and after"><div class="mu">The item:</div>`:""}<img class="main" src="/${it.crop_path}" alt="item (tap to enlarge)"><div><b>${it.room_id}</b> <span class="mu">${(it.first_seen||"").replace("T"," ").replace("Z","")}</span></div>
+  d.innerHTML=`${it.alert_reason?`<div class="mu" style="color:#ffb454"><b>${esc(it.alert_reason)}</b></div>`:""}${it.has_overview?`<div class="mu">Red box = where the new item is. Tap the picture to zoom and compare before and after.</div><img class="ovw" src="/guard/overview/${it.object_id}.jpg?t=${token}" alt="room before and after"><div class="mu">The item:</div>`:""}<img class="main" src="/${it.crop_path}" alt="item (tap to enlarge)"><div><b>${it.room_id}</b> <span class="mu">${(it.first_seen||"").replace("T"," ").replace("Z","")}</span></div>
   <label>Type</label><select class="f-label">${LABELS.map(l=>`<option value="${l}" ${l===it.label?"selected":""}>${l||"what is it?"}</option>`).join("")}</select>
   <div class="row"><div><label>Brand</label><input class="f-brand" placeholder="e.g. Nike"></div>
   <div><label>Colour</label><input class="f-color" list="colors" placeholder="e.g. black"></div></div>

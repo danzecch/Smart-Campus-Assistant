@@ -20,6 +20,7 @@ import json
 import re
 import os
 import sys
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -36,6 +37,7 @@ import lostitems as L  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "board"))
 import board_logic as BL  # noqa: E402
 
+SIM_SCENES = ["bag_1", "bottle_1", "cup_0", "cup_1", "book_0", "umbrella_1", "bag_0"]  # one item each, fixed camera view
 BW, BH = 160, 120   # grayscale size the board logic works on (same as board_sim)
 
 
@@ -123,20 +125,25 @@ def purge_id_photos(root: str, days: int = 30):
 CAMPUS_URL_FILE = os.path.join(HERE, ".tools", "campus_url")
 
 
-def push_to_campus(rec: dict, jpeg: bytes):
-    """Guard published a room-camera item: tell the booking website (campus_app POST /api/lost-items), which emails
-    the person who booked the room last. Off unless CAMPUS_URL is set. CAMPUS_ROOM_MAP: "K1.07=z-1-09,...".
-    Runs in a thread: the guard page never waits for it, and a dead website changes nothing here."""
+def campus_base() -> str:
+    """Address of the booking website (campus_app) or "" when it is off. Env CAMPUS_URL, else the git-ignored .tools/campus_url
+    that use_campus_site.command writes (no terminal needed on the demo Mac)."""
     base = os.environ.get("CAMPUS_URL", "").strip()
-    if not base:  # no terminal on the demo Mac: use_campus_site.command writes this git-ignored file
+    if not base:
         try:
             base = open(CAMPUS_URL_FILE).read().strip()
         except OSError:
             base = ""
-    base = base.rstrip("/")
+    return base.rstrip("/")
+
+
+def push_to_campus(rec: dict, jpeg: bytes, done=None):
+    """Guard published a room-camera item: tell the booking website (campus_app POST /api/lost-items), which emails
+    the person who booked the room last. Off unless CAMPUS_URL is set. CAMPUS_ROOM_MAP: "K1.07=z-1-09,...".
+    Runs in a thread: the guard page never waits for it, and a dead website changes nothing here."""
+    base = campus_base()
     if not base:
         return
-    import threading
     import urllib.request
     rmap = dict(p.strip().split("=", 1) for p in os.environ.get("CAMPUS_ROOM_MAP", "K1.07=z-1-09").split(",") if "=" in p)
     fields = {"room": rmap.get(rec.get("room_id", ""), rec.get("room_id", "")), "label": rec.get("label", "")}
@@ -148,7 +155,9 @@ def push_to_campus(rec: dict, jpeg: bytes):
     def go():
         try:
             req = urllib.request.Request(base + "/api/lost-items", body, {"Content-Type": f"multipart/form-data; boundary={bnd}"})
-            urllib.request.urlopen(req, timeout=5).read()
+            out = urllib.request.urlopen(req, timeout=5).read()
+            if done:
+                done(json.loads(out or b"{}").get("id"))
         except Exception as e:  # noqa: BLE001
             print("campus push failed:", e, file=sys.stderr)
     threading.Thread(target=go, daemon=True).start()
@@ -193,12 +202,12 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 cat._write(rec)
         return rec
 
-    def add_flag(f: dict, raw: bytes, to_guard: bool) -> dict:
+    def add_flag(f: dict, raw: bytes, to_guard: bool, status=None) -> dict:
         rel = "crops/" + os.path.basename(f["object_id"]) + ".jpg"
         open(os.path.join(root, rel), "wb").write(raw)
         crop = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
         rec = cat.add(dict(f, crop_path=rel, photo_deleted=True, color=F.dominant_color(crop), note="", via="room_camera",
-                           status="pending" if to_guard else "found"))
+                           status=status or ("pending" if to_guard else "found")))
         return auto_name(rec, raw)
 
     os.makedirs(os.path.join(root, "private"), exist_ok=True)
@@ -228,8 +237,90 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
         if os.path.isfile(ov_path(oid)):
             os.remove(ov_path(oid))
 
+    def flag_boxes(room, boxes, before_img, img, source, prefix, status=None):
+        """Changed boxes -> one alert each (crop + before|after overview, the photos themselves are not stored)."""
+        sx, sy = img.shape[1] / BW, img.shape[0] / BH
+        items = []
+        for box in boxes:      # several things can be left: one alert each
+            x, y, w, h = box
+            crop = img[int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
+            phone_n[0] += 1
+            f = {"object_id": f"{prefix}-{int(time.time())}-{phone_n[0]}", "room_id": room, "label": "unknown",
+                 "x_m": round((x + w / 2) / BW * BL.ROOM_W_M, 2), "y_m": round((y + h / 2) / BH * BL.ROOM_D_M, 2),
+                 "first_seen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": source}
+            it = add_flag(f, cv2.imencode(".jpg", crop)[1].tobytes(), True, status)
+            overview(before_img, img, box, f["object_id"])
+            it = dict(it, has_overview=True, box=list(box))
+            cat._write(it)
+            items.append(it)
+        return items
+
     phone_ref, phone_n = {}, [0]
     phone_img = {}   # room -> small colour "before" photo, memory only   # room -> grayscale "before" photo, in memory only, never on disk
+
+    # ---- SIMULATED room camera that scans by itself when the room has been empty long enough (board logic is real)
+    scene_list = {x["tag"]: x for x in json.load(open(os.path.join(HERE, "testdata", "manifest.json")))["scenes"]
+                  if x["tag"] in SIM_SCENES}
+    scanned, scan_n = set(), [0]
+
+    def gray(im):
+        return cv2.GaussianBlur(cv2.cvtColor(cv2.resize(im, (BW, BH), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY), (3, 3), 0).tobytes()
+
+    def mark_emailed(oid):
+        def done(campus_id):
+            rec = next((i for i in cat.items() if i["object_id"] == oid), None)
+            if rec:
+                cat._write(dict(rec, emailed=True, campus_id=campus_id))
+        return done
+
+    def auto_scan(room, tag=None):
+        """Empty-room photo vs photo with a left item -> alert. The booker is emailed now (campus_app), the guard only
+        hears at end of day if nobody claimed it. Status 'waiting' = known, not yet shown to the guard or the public."""
+        if tag is None:
+            tag = SIM_SCENES[scan_n[0] % len(SIM_SCENES)]
+            scan_n[0] += 1
+        sc = scene_list[tag]
+        before, after = (cv2.imread(os.path.join(HERE, "testdata", sc[k])) for k in ("base", "photo"))
+        boxes = BL.changed_boxes(gray(before), gray(after), BW, BH)
+        if not boxes:
+            return {"status": "no_change", "photo_deleted": True, "items": []}
+        items = flag_boxes(room, boxes, cv2.resize(before, None, fx=800 / before.shape[1], fy=800 / before.shape[1]), after,
+                           "sim_camera", "auto", status="waiting")
+        for it in items:
+            push_to_campus(it, open(os.path.join(root, it["crop_path"]), "rb").read(), mark_emailed(it["object_id"]))
+        return {"status": "flagged", "photo_deleted": True, "items": items}
+
+    def end_of_day():
+        """Unclaimed waiting items become guard alerts. Claimed in campus_app (asked best effort) -> closed."""
+        done = {}
+        base = campus_base()
+        if base:
+            import urllib.request
+            try:
+                done = {r["id"]: r.get("status") for r in json.loads(urllib.request.urlopen(base + "/api/lost", timeout=3).read())}
+            except Exception as e:  # noqa: BLE001 - website down: the guard is told, that is the safe side
+                print("campus check failed:", e, file=sys.stderr)
+        to_guard = claimed = 0
+        for rec in [i for i in cat.items() if i.get("status") == "waiting"]:
+            if rec.get("campus_id") is not None and done.get(rec["campus_id"]) == "claimed":
+                drop_overview(rec["object_id"])
+                cat._write(dict(rec, status="claimed_by_booker", has_overview=False))
+                claimed += 1
+            else:
+                cat._write(dict(rec, status="pending", alert_reason="Nobody picked it up by end of day. Please collect it from the room."))
+                to_guard += 1
+        return {"to_guard": to_guard, "claimed": claimed}
+
+    if port:   # daily end-of-day check (KIOSK_END_OF_DAY=HH:MM, default 18:00)
+        def daily():
+            last = None
+            while True:
+                time.sleep(30)
+                now = dt.datetime.now()
+                if now.strftime("%H:%M") >= os.environ.get("KIOSK_END_OF_DAY", "18:00") and last != now.date():
+                    last = now.date()
+                    end_of_day()
+        threading.Thread(target=daily, daemon=True).start()
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -383,6 +474,12 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 if not b.get("room_id"):
                     return self._send(400, {"error": "room_id missing"})
                 rooms[b["room_id"]] = b
+                rid = b["room_id"]
+                if b.get("state") == "occupied":
+                    scanned.discard(rid)
+                elif b.get("state") == "empty" and b.get("camera") == "open" and not b.get("no_auto") and rid not in scanned:
+                    scanned.add(rid)   # one scan per empty period
+                    threading.Thread(target=auto_scan, args=(rid,), daemon=True).start()
                 return self._send(200, {"ok": True})
             if self.path == "/api/flag":  # object_flag from the room camera + its crop
                 try:
@@ -391,6 +488,13 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 except Exception:
                     return self._send(400, {"error": "bad flag"})
                 return self._send(200, {"item": add_flag(f, raw, bool(b.get("to_guard")))})
+            if self.path == "/api/auto_scan":  # demo/test: run the SIMULATED room camera now
+                tag = b.get("scene") or None
+                if tag is not None and tag not in scene_list:
+                    return self._send(400, {"error": "unknown scene", "scenes": sorted(scene_list)})
+                return self._send(200, auto_scan(str(b.get("room") or "K1.07"), tag))
+            if self.path == "/api/end_of_day":  # demo: it is end of day now (also runs by itself at KIOSK_END_OF_DAY)
+                return self._send(200, end_of_day())
             if self.path == "/api/room_photo":  # a phone as test camera. SIMULATED camera, REAL board logic
                 room, kind = str(b.get("room") or "K1.07"), b.get("kind")
                 if kind not in ("before", "after"):
@@ -410,20 +514,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 boxes = BL.changed_boxes(phone_ref[room], g, BW, BH)
                 if not boxes:
                     return self._send(200, {"status": "no_change", "photo_deleted": True})
-                sx, sy = img.shape[1] / BW, img.shape[0] / BH
-                items = []
-                for box in boxes:      # several things can be left: one alert each
-                    x, y, w, h = box
-                    crop = img[int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
-                    phone_n[0] += 1
-                    f = {"object_id": f"ph-{int(time.time())}-{phone_n[0]}", "room_id": room, "label": "unknown",
-                         "x_m": round((x + w / 2) / BW * BL.ROOM_W_M, 2), "y_m": round((y + h / 2) / BH * BL.ROOM_D_M, 2),
-                         "first_seen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "phone"}
-                    it = add_flag(f, cv2.imencode(".jpg", crop)[1].tobytes(), True)
-                    overview(phone_img[room], img, box, f["object_id"])
-                    it = dict(it, has_overview=True, box=list(box))
-                    cat._write(it)
-                    items.append(it)
+                items = flag_boxes(room, boxes, phone_img[room], img, "phone", "ph")
                 return self._send(200, {"status": "flagged", "photo_deleted": True, "box": boxes[0], "item": items[0], "items": items})
             if self.path == "/api/guard/login":
                 if time.time() < fails["until"]:
@@ -522,7 +613,8 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 else:
                     rec["images"] = [rec["crop_path"]]
                 cat._write(rec)           # the room picture stays while the item is stored (guard-only, not blurred)
-                push_to_campus(rec, open(os.path.join(root, rec["crop_path"]), "rb").read())
+                if not rec.get("emailed"):   # the booker was already emailed when the camera found it
+                    push_to_campus(rec, open(os.path.join(root, rec["crop_path"]), "rb").read())
                 return self._send(200, {"item": rec})
             if self.path == "/api/label":  # a person names an item the camera could not name
                 if b.get("label") not in namer.LABELS:

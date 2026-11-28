@@ -64,14 +64,14 @@ def run(url: str, until_minute: int = 12, person_returns_at: int | None = None, 
     log, t0 = [], dt.datetime(2026, 11, 28, 9, 0, tzinfo=dt.timezone.utc)
     for m in range(-3, until_minute + 1):
         if person_returns_at is not None and m >= person_returns_at:
-            state = {"room_id": ROOM, "state": "occupied", "empty_minutes": 0, "camera": "locked", "source": "sim"}
+            state = {"room_id": ROOM, "state": "occupied", "empty_minutes": 0, "camera": "locked", "source": "sim", "no_auto": True}
             _post(url + "/api/room_state", state)
             log.append({"event": "locked", "minute": m})
             break
         empty = max(0, m)
         rs = {"state": "empty" if m >= 0 else "occupied", "empty_minutes": empty}
         rs["camera"] = "open" if L.camera_allowed(rs) else "locked"
-        _post(url + "/api/room_state", dict(rs, room_id=ROOM, source="sim"))
+        _post(url + "/api/room_state", dict(rs, room_id=ROOM, source="sim", no_auto=True))
         log.append({"event": "state", "minute": m, **rs})
         if rs["camera"] == "open":
             ts = (t0 + dt.timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ")

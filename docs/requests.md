@@ -28,3 +28,8 @@ At the guard's wish the before | after room picture (faces pixelated, red box) s
   What lane software will then do: show "Booked by ..." on the guard alert and list, and send the email (SMTP from environment variables in a git-ignored `.env`, or a simulated outbox file the demo shows).
 [from merge -> all] campus_app (port 8000) is now the ONLY MQTT client and the only source of room state. It POSTs room_state to the kiosk (KIOSK_URL, KIOSK_ROOM_MAP z-1-09=K1.07). The kiosk sends guard-published items to campus_app (CAMPUS_URL, CAMPUS_ROOM_MAP K1.07=z-1-09). Do not run room_sim.py / board_sim.py room states at the same time in the demo.
 [from merge -> human] SPEC.md still says radar + room K1.07; the merged part is CSI only (radar_vote "unavailable") with the board in Z.1.09. Please update SPEC.md / demo script.
+
+## For the teammate (admin page), Sat 21:30
+- Optional button "End of day" on /admin: `fetch(KIOSK_URL + "/api/end_of_day", {method:"POST", body:"{}"})` (kiosk allows CORS). Optional button "Scan room now" -> POST KIOSK_URL/api/auto_scan {"room":"K1.07"}.
+- For a short demo set CAMERA_AFTER_MIN=1 in campus_app/.env (10 is the SPEC value).
+- Campus lost items: the kiosk asks GET /api/lost and treats status "claimed" as picked up. Keep that field name.
