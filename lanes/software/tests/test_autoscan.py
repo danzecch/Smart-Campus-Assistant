@@ -312,3 +312,16 @@ def test_admin_toasts_script_is_served(kiosk):
     import urllib.request
     body = urllib.request.urlopen(kiosk + "/admin_toasts.js").read().decode()
     assert "Room released" in body and "Photo sent to server" in body
+
+
+def test_release_only_mode_ignores_the_empty_minutes_gate(tmp_path, monkeypatch, campus):
+    (tmp_path / "PHOTO_ON_RELEASE_ONLY").write_text("")
+    srv, base = make(tmp_path, monkeypatch, campus[0], LAPTOP)
+    try:
+        time.sleep(1.2)
+        state(base, "empty", "open")
+        assert confirm_id(base) == 0                       # room empty long enough: no picture in this mode
+        release(campus[1])
+        assert wait(lambda: confirm_id(base) == 1)         # booking released: picture
+    finally:
+        srv.shutdown()

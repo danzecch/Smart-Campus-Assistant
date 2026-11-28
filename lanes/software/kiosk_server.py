@@ -268,6 +268,9 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
     phone_ref, phone_n = {}, [0]
     phone_img = {}   # room -> small colour "before" photo, memory only   # room -> grayscale "before" photo, in memory only, never on disk
 
+    def release_only():   # demo: the picture is taken ONLY when the booking is released (env or empty file PHOTO_ON_RELEASE_ONLY in the data folder)
+        return os.environ.get("KIOSK_PHOTO_ON_RELEASE_ONLY") == "1" or os.path.exists(os.path.join(root, "PHOTO_ON_RELEASE_ONLY"))
+
     scanned = set()   # rooms whose current empty period already got its picture
 
     def mark_emailed(oid):
@@ -566,7 +569,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 rid = b["room_id"]
                 if b.get("state") == "occupied":
                     scanned.discard(rid)
-                elif b.get("state") == "empty" and b.get("camera") == "open" and rid not in scanned:
+                elif b.get("state") == "empty" and b.get("camera") == "open" and rid not in scanned and not release_only():
                     scanned.add(rid)   # camera gate open (room empty long enough): ask the board for ONE picture, once per period
                     confirm[rid] = confirm.get(rid, 0) + 1
                 return self._send(200, {"ok": True})

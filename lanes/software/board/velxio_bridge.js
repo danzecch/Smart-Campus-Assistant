@@ -54,6 +54,7 @@
     return true;
   }
   async function webcamShot(tries = 3, gapMs = 10000) {
+    await new Promise(res => setTimeout(res, api.delayMs));   // time to step away from the camera after the release
     for (let k = 1; k <= tries; k++) {
       let r;
       try {
@@ -85,6 +86,6 @@
     } catch (e) { log.push({ id: "err", r: String(e) }); }
   }
   const t = setInterval(tick, 1500), t2 = setInterval(confirmTick, 3000);
-  const api = { stop: () => { clearInterval(t); clearInterval(t2); }, log, seen, scan, typeSerial, webcamShot, webcam: true };
+  const api = { stop: () => { clearInterval(t); clearInterval(t2); }, log, seen, scan, typeSerial, webcamShot, webcam: true, delayMs: 6000 };
   window.__bridge = api;
 })("http://localhost:8080");

@@ -84,3 +84,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check needed: Velxio camera source is blank (1.2 KB frames), so no real object seen yet; needs an uploaded laptop/backpack photo.
 - 2026-11-28 asked: auto webcam photo after release, retry on person, pop-ups on admin page. AI: bridge webcam mode (3 tries), kiosk /api/scan_status + CORS for :8000, admin_toasts.js; tests 23 pass.
   Human check: watch the bottom right of /admin during a release.
+- 2026-11-28 asked: demo takes the photo only when the booking is released (CSI), not earlier. AI: flag file PHOTO_ON_RELEASE_ONLY turns off the empty-minutes trigger, bridge waits 6 s before the webcam shot; 23 tests pass.
+  Human check: run one cycle, step away within 6 s of the release pop-up.
