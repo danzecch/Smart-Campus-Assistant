@@ -39,13 +39,31 @@ def _block_means(f, w, h):
     return out, bw, bh
 
 
+def _med(v):
+    return sorted(v)[len(v) // 2]
+
+
+def _remove_light(d, bw, bh):
+    """Lights on/off, sun, a lamp on one side: each is a smooth shift over the picture.
+    Take away the median of every column, then of every row. A small item is not the median of its line."""
+    for x in range(bw):
+        m = _med([d[y * bw + x] for y in range(bh)])
+        for y in range(bh):
+            d[y * bw + x] -= m
+    for y in range(bh):
+        m = _med(d[y * bw:(y + 1) * bw])
+        for x in range(bw):
+            d[y * bw + x] -= m
+    return d
+
+
 def changed_box(ref, cur, w, h):
     """(x, y, w, h) in pixels around everything new, or None."""
     a, bw, bh = _block_means(ref, w, h)
     b, _, _ = _block_means(cur, w, h)
     d = [b[i] - a[i] for i in range(len(a))]
-    shift = sorted(d)[len(d) // 2]          # global light change = the median difference
-    hit = {(i % bw, i // bw) for i, v in enumerate(d) if abs(v - shift) > THRESH}
+    d = _remove_light(d, bw, bh)
+    hit = {(i % bw, i // bw) for i, v in enumerate(d) if abs(v) > THRESH}
     best = []
     while hit:                                   # largest connected group of changed blocks wins
         stack, grp = [hit.pop()], []

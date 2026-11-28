@@ -155,3 +155,35 @@ def test_door_room_state_reports_camera_locked_or_open():
     d = door()
     assert d.step(0, "empty", "empty")["camera"] == "locked"
     assert d.step(600, "empty", "empty")["camera"] == "open"
+
+
+# ---- light changes must not look like a new item (lights off before class, on after; sun over 4 hours)
+def textured(w=W, h=H):
+    return bytearray(60 + ((i % w) * 5 + (i // w) * 7) % 120 for i in range(w * h))
+
+
+def relit(f, gain=1.0, add=0, grad=0):
+    out = bytearray(len(f))
+    for i, v in enumerate(f):
+        x = i % W
+        out[i] = max(0, min(255, int(v * gain + add + grad * x / W)))
+    return out
+
+
+def test_lights_change_alone_flags_nothing():
+    ref = textured()
+    for kw in ({"gain": 0.4}, {"gain": 1.5}, {"add": -40}, {"add": 40}, {"grad": 60}, {"gain": 0.5, "grad": 40}):
+        assert B.changed_box(ref, relit(ref, **kw), W, H) is None, kw
+
+
+def test_item_still_found_when_lights_changed():
+    ref = textured()
+    for kw in ({"gain": 0.6}, {"gain": 1.3}, {"add": 30}, {"grad": 50}):
+        cur = relit(ref, **kw)
+        for j in range(20, 30):
+            for i in range(30, 42):
+                cur[j * W + i] = 255 if cur[j * W + i] < 150 else 0
+        box = B.changed_box(ref, cur, W, H)
+        assert box is not None, kw
+        x, y, w, h = box
+        assert x <= 36 <= x + w and y <= 25 <= y + h, (kw, box)
