@@ -37,3 +37,23 @@ def test_a_dead_tunnel_is_started_again(tmp_path, monkeypatch):
     time.sleep(3.5)
     runs = len((tmp_path / "cloudflared.runs").read_text().split())
     assert runs >= 2 and K.TUNNEL["url"] == "https://fake-one-two.trycloudflare.com"
+
+
+def test_fixed_tunnel_with_token_uses_the_fixed_address(tmp_path, monkeypatch):
+    """Named tunnel (Olivotics domain): token file + public_url file next to the binary. Token goes by environment, not argv."""
+    import time
+    d = tmp_path / ".tools"
+    d.mkdir()
+    fake = d / "cloudflared"
+    fake.write_text('#!/bin/sh\necho "$*" > "$0.args"\necho "$TUNNEL_TOKEN" > "$0.tok"\nexec sleep 20\n')
+    fake.chmod(0o755)
+    (d / "tunnel_token").write_text("eyJ-test-token\n")
+    (d / "public_url").write_text("https://lost.example.org\n")
+    monkeypatch.setitem(K.TUNNEL, "url", None)
+    p = K.start_tunnel(8080, str(fake), restart_s=0.2)
+    time.sleep(1.0)
+    args = (d / "cloudflared.args").read_text()
+    assert "tunnel" in args and "run" in args and "eyJ-test-token" not in args and "--url" not in args
+    assert (d / "cloudflared.tok").read_text().strip() == "eyJ-test-token"
+    assert K.TUNNEL["url"] == "https://lost.example.org"
+    p.terminate()

@@ -73,16 +73,22 @@ def start_tunnel(port: int, binary: str = TUNNEL_BIN, restart_s: float = 5.0):
     cur = {}
 
     def spawn():
-        p = subprocess.Popen([binary, "tunnel", "--no-autoupdate", "--url", f"http://localhost:{port}"],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        tok_f, url_f = os.path.join(os.path.dirname(binary), "tunnel_token"), os.path.join(os.path.dirname(binary), "public_url")
+        env = dict(os.environ)
+        if os.path.isfile(tok_f):   # a named tunnel on our own domain: fixed address, the token never appears in argv
+            env["TUNNEL_TOKEN"] = open(tok_f).read().strip()
+            cmd = [binary, "tunnel", "--no-autoupdate", "run"]
+        else:
+            cmd = [binary, "tunnel", "--no-autoupdate", "--url", f"http://localhost:{port}"]
+        p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=env)
         cur["p"] = p
         open(pidf, "w").write(str(p.pid))
-        TUNNEL["url"] = None
+        TUNNEL["url"] = open(url_f).read().strip() if "TUNNEL_TOKEN" in env and os.path.isfile(url_f) else None
 
         def read():
             for line in p.stderr:
                 u = parse_tunnel_url(line)
-                if u:
+                if u and "TUNNEL_TOKEN" not in env:
                     TUNNEL["url"] = u
                     print("public link:", u, flush=True)
         threading.Thread(target=read, daemon=True).start()
