@@ -10,6 +10,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INO = os.path.join(HERE, "xiao_csi_presence", "xiao_csi_presence.ino")
+if not os.path.exists(INO):  # the old HTTP sketch was not imported; the MQTT sketch has the same CSI_FEATURE block
+    INO = os.path.join(HERE, "xiao_csi_mqtt", "xiao_csi_mqtt.ino")
 DATA = os.path.join(HERE, "replay_data")
 LABEL = {"empty_a": 0, "occupied_a": 1, "empty_b": 0, "occupied_b": 1}
 
