@@ -52,3 +52,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: open /phone, take two photos, watch the steps light up.
 - 2026-11-28: user found the phone page drawing unclear. AI replaced it with an 8 s loop: empty room (BEFORE), flash, bag appears, flash (AFTER), red box and Guard alerted; removed description and small text, title now Room camera + SIMULATED badge, 0.3 MP pill on the camera.
   Human to check: open /phone and watch one loop.
+- 2026-11-28: user wanted /phone simpler. AI removed the 4-step strip and long text: title Room camera + SIMULATED + AUTO 0.3 MP badges, the animated before/after drawing, two buttons BEFORE/AFTER.
+  Human to check: open /phone, it should be clear at a glance.
