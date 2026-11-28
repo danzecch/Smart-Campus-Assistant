@@ -1,7 +1,7 @@
 """Booking rules, room status, the ghost-booking rule and lost-item handling."""
 import os
 from datetime import datetime, timedelta
-import db, mailer
+import db, mailer, kiosk_link
 
 MAX_HOURS = 4            # AAU library rule: max 4 consecutive hours
 DAYS_AHEAD = 5           # bookable up to 5 days in advance
@@ -193,6 +193,7 @@ def board_result(room_code, r):
     db.x("UPDATE room_state SET occupied=?, p30=?, feature=?, empty_stages=?, last_stage=?, tracked_booking=?, "
          "updated=?, scenario=? WHERE room_id=?",
          (occ, r.get("p30"), r.get("feature"), empty_windows, last, tracked, ts, r.get("scenario"), rid))
+    kiosk_link.update(rid, occ, r.get("p30"))   # camera side: "room became empty" (off unless KIOSK_URL is set)
     return released
 
 
