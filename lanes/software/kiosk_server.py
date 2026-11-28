@@ -177,7 +177,9 @@ def push_to_campus(rec: dict, jpeg: bytes, done=None):
 
 def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
     cat = F.Catalog(root)
-    det = detector or L.OnnxDetector()
+    # the bigger YOLOv8s finds what YOLOv8n misses (a basketball on a chair: s 0.97, n nothing); n stays the fallback
+    s_model = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "yolov8s.onnx")
+    det = detector or (L.OnnxDetector(s_model) if os.path.exists(s_model) and os.environ.get("KIOSK_DETECTOR") != "n" else L.OnnxDetector())
     local_namer = ImageNetNamer()
     examples = ExampleStore(root)
     rooms = {}  # latest simulated or real room_state per room

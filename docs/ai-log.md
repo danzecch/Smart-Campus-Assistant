@@ -88,3 +88,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: run one cycle, step away within 6 s of the release pop-up.
 - 2026-11-28 asked: watch more items. AI: added bottle, cup, keyboard, mouse, remote, scissors, teddy bear, tie, ball to the watched list (test with fake detector, 24 pass). Real detection of each not measured.
   Human check: try 2 props live.
+- 2026-11-28 asked: basketball test. AI: YOLOv8s finds the basketball at 0.97, YOLOv8n finds nothing; kiosk now uses models/yolov8s.onnx (45 MB) when present, n as fallback; real-photo test added. 25 tests pass.
+  Human check: run the cycle with the ball again, expect "sports_ball" item and mail.

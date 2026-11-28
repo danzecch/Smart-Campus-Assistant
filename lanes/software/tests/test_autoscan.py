@@ -337,3 +337,19 @@ def test_more_everyday_items_are_watched(tmp_path, monkeypatch, campus):
         assert all(i["label"] for i in r["items"])
     finally:
         srv.shutdown()
+
+
+def test_real_detector_finds_the_ball_on_the_chair_with_the_bigger_model(tmp_path, monkeypatch, campus):
+    """Real YOLOv8s, no fake: a real webcam photo (basketball on an office chair, no person). YOLOv8n finds nothing in it."""
+    import numpy as np
+    monkeypatch.setenv("KIOSK_GUARD_PIN", "2468"); monkeypatch.setenv("CAMPUS_URL", campus[0]); monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    srv = K.make_server(str(tmp_path), port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "testdata", "live", "ball_on_chair.jpg")
+        ok, buf = cv2.imencode(".jpg", cv2.imread(p))
+        st, r = call(base, "/api/auto_scan", {"room": "K1.07", "image": "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode(), "source": "webcam_sim"})
+        assert r["status"] == "flagged" and r["items"][0]["detector"] == "sports_ball" and r["items"][0]["confidence"] >= 0.9
+    finally:
+        srv.shutdown()
