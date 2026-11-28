@@ -15,7 +15,8 @@
   function scan(text) {
     const out = [];
     for (const m of text.matchAll(/@@ROOM (\d+) (\{\S*\})/g)) out.push({ k: "ROOM", n: m[1], v: m[2] });
-    for (const m of text.matchAll(/@@(BEFORE|AFTER) (\d+) ([A-Za-z0-9+\/=]{200,})/g)) out.push({ k: m[1], n: m[2], v: m[3] });
+    // the photo line is complete only when the board's "... photo taken" line follows (the serial text arrives in pieces)
+    for (const m of text.matchAll(/@@(BEFORE|AFTER) (\d+) ([A-Za-z0-9+\/=]{200,})\s*(?:BEFORE|AFTER) photo taken/g)) out.push({ k: m[1], n: m[2], v: m[3] });
     for (const m of text.matchAll(/@@PHOTO (\d+) ([A-Za-z0-9+\/=]{200,})/g)) out.push({ k: "PHOTO", n: m[1], v: m[2] });
     return out;
   }
