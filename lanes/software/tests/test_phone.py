@@ -158,3 +158,9 @@ def test_a_failed_publish_keeps_the_overview(base):
     it, t = flagged(base)
     assert call(base, "/api/guard/publish", {"object_id": it["object_id"], "images": ["junk"]}, t)[0] == 400
     assert get(base, f"/guard/overview/{it['object_id']}.jpg?t={t}")[0] == 200
+
+
+def test_phone_page_has_camera_flip():
+    import os
+    html = open(os.path.join(os.path.dirname(__file__), "..", "phone.html")).read()
+    assert 'id="flip"' in html and "facing" in html and '"user"' in html

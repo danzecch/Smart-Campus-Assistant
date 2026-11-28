@@ -16,6 +16,7 @@ img{max-width:100%;border-radius:10px;margin-top:8px}
 <p class="mu">Prop the phone so it sees the whole room and do not move it between the two photos. This replaces the board camera. Simulated camera, real comparison.</p>
 <select id="room"><option>K1.07</option><option>K1.03</option><option>K1.05</option></select>
 <video id="v" autoplay playsinline muted style="width:100%;border-radius:12px;background:#000;display:none"></video>
+<button class="btn" id="flip" style="display:none">Flip camera (front / rear)</button>
 <div id="camerr" class="mu"></div>
 <button class="btn" id="tb">1. Take BEFORE photo (empty room)</button>
 <button class="btn pri" id="ta">2. Take AFTER photo (item left)</button>
@@ -25,10 +26,12 @@ img{max-width:100%;border-radius:10px;margin-top:8px}
 <div id="msg" class="mu">Waiting for the before photo.</div>
 <script>
 const $=id=>document.getElementById(id);
-let live=false;
+let live=false,facing="environment",stream=null;
 async function startCam(){
   try{
-    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920}},audio:false});
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920}},audio:false});
+    stream=s;$("flip").style.display="block";
     $("v").srcObject=s;$("v").style.display="block";live=true;$("camerr").textContent="";
   }catch(e){$("camerr").textContent="Camera not available here ("+(e.name||"error")+"). Use the gallery buttons below.";$("tb").disabled=$("ta").disabled=true}
 }
@@ -47,6 +50,7 @@ async function send(kind,dataUrl){
     flagged:"New item found. The guard has an alert."}[d.status]||d.status;
   $("msg").innerHTML=t+(d.item?`<br><img src="/${d.item.crop_path}" alt="">`:"");
 }
+$("flip").onclick=()=>{facing=facing==="environment"?"user":"environment";startCam()};
 $("tb").onclick=()=>live&&send("before",fromVideo());$("ta").onclick=()=>live&&send("after",fromVideo());
 $("b").onchange=async e=>e.target.files[0]&&send("before",await small(e.target.files[0]));
 $("a").onchange=async e=>e.target.files[0]&&send("after",await small(e.target.files[0]));

@@ -36,3 +36,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: open https://campus.olivotics.com/guard on phone Wi-Fi and mobile data.
 - 2026-11-28: asked for front/rear camera switch on the kiosk photo screen. AI added a Flip camera button (facingMode ideal user/environment) and a test.
   Human to check: tap Flip camera on a phone or Mac, see the view change.
+- 2026-11-28: asked for front/rear switch on the phone test camera page (/phone). AI added a Flip camera button and a test.
+  Human to check: open /phone on the phone and tap Flip camera.
