@@ -33,7 +33,7 @@
     try {
       const sc = (await (await fetch(KIOSK + "/api/scan_status")).json()).scans || [];
       const top = sc.length ? sc[sc.length - 1].n : 0;
-      if (lastScan === null) lastScan = top;
+      if (lastScan === null || top < lastScan) lastScan = lastScan === null ? top : 0;   // kiosk restarted: numbering starts over
       else for (const s of sc) {
         if (s.n <= lastScan) continue;
         toast("Photo sent to server", s.room + " (" + s.source + ")", "#2563eb");

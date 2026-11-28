@@ -42,7 +42,7 @@ import board_logic as BL  # noqa: E402
 WATCH = {"laptop": "laptop", "backpack": "bag", "handbag": "bag", "suitcase": "bag", "cell_phone": "phone", "book": "book", "umbrella": "umbrella",
          "bottle": "bottle", "cup": "cup", "wine_glass": "cup", "keyboard": "keyboard", "mouse": "mouse", "remote": "remote",
          "scissors": "scissors", "teddy_bear": "teddy bear", "tie": "tie", "sports_ball": "ball"}
-WATCH_MIN_CONF = 0.35
+WATCH_MIN_CONF = 0.45   # 0.35 let a desk "keyboard 0.35" through next to a real basketball (0.92)
 BOOT = secrets.token_hex(4)   # new on every kiosk start: a bridge that sees it change knows confirm_id counting started over
 
 
