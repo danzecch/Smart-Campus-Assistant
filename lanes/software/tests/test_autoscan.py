@@ -264,3 +264,14 @@ def test_no_test_photos_by_default(kiosk, tmp_path):
     monkeypatch_free = os.environ.pop("KIOSK_KEEP_TEST_PHOTOS", None)
     scan(kiosk)
     assert not any(tmp_path.rglob("test_photos"))
+
+
+def test_flag_file_in_data_folder_also_keeps_photos(tmp_path, monkeypatch, campus):
+    monkeypatch.delenv("KIOSK_KEEP_TEST_PHOTOS", raising=False)
+    (tmp_path / "KEEP_TEST_PHOTOS").write_text("")
+    srv, base = make(tmp_path, monkeypatch, campus[0], LAPTOP)
+    try:
+        scan(base)
+        assert os.listdir(tmp_path / "test_photos")
+    finally:
+        srv.shutdown()
