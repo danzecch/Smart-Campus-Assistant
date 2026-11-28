@@ -10,14 +10,19 @@ button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card)
 button{cursor:pointer}button.pri{background:var(--ac);color:#06210f;border-color:var(--ac);font-weight:700}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
 .card img{width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:#000}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+#ov{position:fixed;inset:0;background:#000e;display:flex;align-items:center;justify-content:center;z-index:9}#ov[hidden]{display:none}#ov img{max-width:96vw;max-height:92vh}
+label{display:block;font-size:13px;color:var(--mu);margin-top:6px}.card img.main{cursor:zoom-in}
 .mu{color:var(--mu);font-size:14px}.row{display:flex;gap:8px}.row>*{flex:1}
 </style></head><body><main>
 <h1>Guard: items left in rooms</h1>
 <div id="login"><p class="mu">Enter your PIN.</p>
 <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
 <button class="pri" id="go">Log in</button></div>
+<datalist id="colors"></datalist>
 <div id="app" hidden><div class="mu" id="stat"></div><div id="list"></div>
 <button id="out">Log out</button></div>
+<div id="ov" hidden><img alt=""></div>
 <p id="err" class="mu" style="color:var(--wa)"></p>
 <script>
 const LABELS=["","bag","bottle","laptop","cup","phone","book","umbrella","jacket","pen","keys","wallet","glasses"];
@@ -35,30 +40,47 @@ async function login(){
   $("err").textContent="";$("pin").value="";show(true);load();
 }
 function toDataUrl(file){return new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(file)})}
+const COLORS=["black","white","grey","red","blue","green","yellow","orange","brown","pink","purple","silver","gold"];
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+function zoom(src){$("ov").querySelector("img").src=src;$("ov").hidden=false}
+$("ov").onclick=()=>{$("ov").hidden=true};
+const shown=new Map();   // cards already on screen: never rebuilt while the guard types
+function build(it){
+  const d=document.createElement("div");d.className="card";
+  d.innerHTML=`<img class="main" src="/${it.crop_path}" alt="item (tap to enlarge)"><div><b>${it.room_id}</b> <span class="mu">${(it.first_seen||"").replace("T"," ").replace("Z","")}</span></div>
+  <label>Type</label><select class="f-label">${LABELS.map(l=>`<option value="${l}" ${l===it.label?"selected":""}>${l||"what is it?"}</option>`).join("")}</select>
+  <div class="row"><div><label>Brand</label><input class="f-brand" placeholder="e.g. Nike"></div>
+  <div><label>Colour</label><input class="f-color" list="colors" placeholder="e.g. black"></div></div>
+  <label>Found on</label><input class="f-date" type="date" value="${today()}">
+  <label>Note</label><textarea class="f-note" rows="2" placeholder="sticker, name tag, what is inside..."></textarea>
+  <label>Photos of the item (several allowed)</label><input class="f-files" type="file" accept="image/*" multiple>
+  <div class="thumbs"></div>
+  <div class="row"><button class="pri">Publish</button><button>False alarm</button></div>`;
+  const q=c=>d.querySelector(c);
+  q(".main").onclick=()=>zoom(q(".main").src);
+  q(".f-files").onchange=async()=>{const t=q(".thumbs");t.innerHTML="";
+    for(const f of q(".f-files").files){const u=await toDataUrl(f);const i=document.createElement("img");i.src=u;i.onclick=()=>zoom(u);t.appendChild(i)}};
+  const [pub,no]=d.querySelectorAll("button");
+  pub.onclick=async()=>{
+    const body={object_id:it.object_id,label:q(".f-label").value||undefined,brand:q(".f-brand").value,color:q(".f-color").value,
+      found_on:q(".f-date").value||today(),note:q(".f-note").value,images:[]};
+    for(const f of q(".f-files").files)body.images.push(await toDataUrl(f));
+    const r=await api("/api/guard/publish",body);
+    $("err").textContent=r.s===200?"":"Could not publish: "+(r.j.error||r.s);load()};
+  no.onclick=async()=>{await api("/api/guard/dismiss",{object_id:it.object_id});load()};
+  return d;
+}
 async function load(){
   if(!token)return show(false);
   const r=await api("/api/guard/alerts");
   if(r.s===401){token="";show(false);return}
-  show(true);const a=r.j.alerts;
+  show(true);const a=r.j.alerts,ids=new Set(a.map(i=>i.object_id));
   $("stat").textContent=a.length?a.length+" waiting":"Nothing waiting.";
-  if(document.activeElement&&["TEXTAREA","SELECT"].includes(document.activeElement.tagName))return; // do not wipe what is being typed
-  $("list").innerHTML="";
-  for(const it of a){
-    const d=document.createElement("div");d.className="card";
-    d.innerHTML=`<img src="/crops/${it.object_id}.jpg" alt="item"><div><b>${it.room_id}</b> <span class="mu">${(it.first_seen||"").replace("T"," ").replace("Z","")}</span></div>
-    <select>${LABELS.map(l=>`<option value="${l}" ${l===it.label?"selected":""}>${l||"what is it?"}</option>`).join("")}</select>
-    <textarea rows="2" placeholder="note (colour, brand...)"></textarea>
-    <input type="file" accept="image/*" capture="environment">
-    <div class="row"><button class="pri">Publish</button><button>False alarm</button></div>`;
-    const [sel,note,file]=d.querySelectorAll("select,textarea,input");const [pub,no]=d.querySelectorAll("button");
-    pub.onclick=async()=>{const body={object_id:it.object_id,label:sel.value||undefined,note:note.value};
-      if(file.files[0])body.image=await toDataUrl(file.files[0]);
-      const r=await api("/api/guard/publish",body);$("err").textContent=r.s===200?"":"Could not publish ("+r.s+")";load()};
-    no.onclick=async()=>{await api("/api/guard/dismiss",{object_id:it.object_id});load()};
-    $("list").appendChild(d);
-  }
+  for(const [id,el] of shown)if(!ids.has(id)){el.remove();shown.delete(id)}
+  for(const it of a)if(!shown.has(it.object_id)){const el=build(it);shown.set(it.object_id,el);$("list").appendChild(el)}
 }
 $("go").onclick=login;$("pin").onkeydown=e=>{if(e.key==="Enter")login()};
 $("out").onclick=()=>{token="";try{sessionStorage.removeItem("gt")}catch(e){}show(false)};
+COLORS.forEach(c=>{const o=document.createElement('option');o.value=c;$('colors').appendChild(o)});
 load();setInterval(load,5000);
 </script></main></body></html>

@@ -165,8 +165,12 @@ def search(items: list[dict], text: str, room: str | None = None, lost_on: str |
                 why.append(f"{col} is close to your colour")
         elif q.colors and not col:
             pass
-        note = (it.get("note") or "").lower()
-        hit = [w for w in q.words if w in note]
+        note = ((it.get("note") or "") + " " + (it.get("brand") or "")).lower()
+        brand = (it.get("brand") or "").lower()
+        if brand and any(w == brand or w in brand.split() for w in q.words):
+            score += 0.5
+            why.append(f"brand {it['brand']}")
+        hit = [w for w in q.words if w in note and w not in brand.split()]
         if hit:
             score += min(0.3, 0.15 * len(hit))
             why.append("note mentions " + ", ".join(hit))

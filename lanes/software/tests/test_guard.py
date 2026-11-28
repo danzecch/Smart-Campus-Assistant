@@ -103,3 +103,32 @@ def test_guard_can_add_a_photo_and_dismiss_a_false_alarm(base):
 def test_guard_page_is_served(base):
     html = urllib.request.urlopen(base + "/guard").read().decode()
     assert "/api/guard/login" in html and "viewport" in html
+
+
+def test_publish_with_several_images_brand_color_and_date(base):
+    flag(base)
+    t = login(base)[1]["token"]
+    body = {"object_id": "brd-1", "label": "bag", "brand": "Eastpak", "color": "black", "note": "name tag inside",
+            "found_on": "2026-11-27", "images": [url(jpeg()), url(jpeg()), url(jpeg())]}
+    s, r = call(base, "/api/guard/publish", body, t)
+    it = r["item"]
+    assert s == 200 and it["brand"] == "Eastpak" and it["color"] == "black" and it["found_on"] == "2026-11-27"
+    assert it["first_seen"].startswith("2026-11-27") and len(it["images"]) == 3 and it["images"][0] == it["crop_path"]
+    for p in it["images"]:
+        assert urllib.request.urlopen(base + "/" + p).read()[:2] == b"\xff\xd8"
+    # the brand is searchable, and the date works as "lost on"
+    res = call(base, "/api/search?q=eastpak")[1]["results"]
+    assert res and res[0]["item"]["object_id"] == "brd-1"
+    assert call(base, "/api/search?q=bag&lost_on=2026-11-28")[1]["results"] == []
+
+
+def test_publish_defaults_to_today_and_rejects_bad_input(base):
+    import datetime
+    flag(base)
+    t = login(base)[1]["token"]
+    assert call(base, "/api/guard/publish", {"object_id": "brd-1", "found_on": "yesterday"}, t)[0] == 400
+    assert call(base, "/api/guard/publish", {"object_id": "brd-1", "images": ["junk"]}, t)[0] == 400
+    assert call(base, "/api/guard/publish", {"object_id": "brd-1", "images": [url(jpeg())] * 9}, t)[0] == 400
+    assert call(base, "/api/items")[1]["items"] == []                 # nothing half published
+    s, r = call(base, "/api/guard/publish", {"object_id": "brd-1"}, t)
+    assert r["item"]["found_on"] == datetime.date.today().isoformat()

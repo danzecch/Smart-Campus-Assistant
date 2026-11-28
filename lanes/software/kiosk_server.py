@@ -220,19 +220,41 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 rec = dict(rec, status="found", guard_confirmed=True, note=str(b.get("note") or rec.get("note", ""))[:200])
                 if b.get("label") in namer.LABELS:
                     rec.update(label=b["label"], label_by="person")
-                if b.get("image"):  # the guard holds the item and takes a picture: faces blurred, replaces the crop
+                for k in ("brand", "color"):
+                    if str(b.get(k) or "").strip():
+                        rec[k] = str(b[k]).strip().lower()[:40] if k == "color" else str(b[k]).strip()[:40]
+                day = str(b.get("found_on") or dt.date.today().isoformat())
+                try:
+                    dt.date.fromisoformat(day)
+                except ValueError:
+                    return self._send(400, {"error": "bad date"})
+                rec["found_on"] = day
+                rec["first_seen"] = day + "T" + (rec.get("first_seen") or "T00:00:00Z").split("T")[-1]
+                shots = list(b.get("images") or ([b["image"]] if b.get("image") else []))
+                if len(shots) > 6:
+                    return self._send(400, {"error": "at most 6 images"})
+                files = []
+                for n, d in enumerate(shots):  # the guard holds the item and takes pictures: faces blurred, 480 px
                     try:
-                        raw = base64.b64decode(b["image"].split(",", 1)[1])
-                        img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+                        img = cv2.imdecode(np.frombuffer(base64.b64decode(d.split(",", 1)[1]), np.uint8), cv2.IMREAD_COLOR)
                         assert img is not None
                     except Exception:
                         return self._send(400, {"error": "bad image"})
                     img = F.blur_faces(img)
-                    s = 480 / max(img.shape[:2])
-                    if s < 1:
-                        img = cv2.resize(img, None, fx=s, fy=s)
-                    cv2.imwrite(os.path.join(root, rec["crop_path"]), img)
-                    rec.update(guard_photo=True, color=F.dominant_color(img))
+                    sc = 480 / max(img.shape[:2])
+                    if sc < 1:
+                        img = cv2.resize(img, None, fx=sc, fy=sc)
+                    files.append(img)
+                if files:  # write only after every image was accepted
+                    oid = os.path.basename(rec["object_id"])
+                    rels = [rec["crop_path"]] + [f"crops/{oid}-{n + 1}.jpg" for n in range(1, len(files))]
+                    for rel, img in zip(rels, files):
+                        cv2.imwrite(os.path.join(root, rel), img)
+                    rec.update(guard_photo=True, images=rels)
+                    if "color" not in b or not str(b.get("color") or "").strip():
+                        rec["color"] = F.dominant_color(files[0])
+                else:
+                    rec["images"] = [rec["crop_path"]]
                 cat._write(rec)
                 return self._send(200, {"item": rec})
             if self.path == "/api/label":  # a person names an item the camera could not name

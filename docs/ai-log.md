@@ -19,3 +19,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-28: bridge Velxio -> kiosk (CORS for velxio.dev only, velxio_bridge.js, @@ROOM/@@PHOTO serial protocol). AI wrote + tested parsing and CORS; live test pending.
 - 2026-11-28: autostart on the Mac (launchd + supervisor), Velxio tab connected to kiosk via bridge: room state live, photo reached kiosk (no_item on first frame). AI drove Finder/Chrome with approval; human approved access.
 - 2026-11-28: design change (room camera before/after class, board decides, only the crop goes to the server, guard publishes on a phone). AI made frame difference robust to light (column/row median), added /guard page with PIN + 5-try lock + publish/dismiss; 139 pass. Human must try it on a real phone and set KIOSK_GUARD_PIN.
+- 2026-11-28: guard page got several photos, brand/colour/date fields, tap to enlarge; kiosk cards show them. AI wrote tests first (141 pass); human must look at both pages in a browser.

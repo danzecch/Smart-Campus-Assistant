@@ -18,6 +18,8 @@ h2{margin:6px 0 10px}.mu{color:var(--mu);font-size:15px}
 video,canvas.snap{width:100%;max-width:640px;border-radius:14px;background:#000;display:block}
 .hide{display:none}.warn{color:var(--wa)}.ok{color:var(--ac)}input[type=text],textarea{width:100%}
 .code{font-size:44px;letter-spacing:8px;color:var(--ac);font-weight:800}
+.zoom{cursor:zoom-in}.thr{display:flex;gap:4px;margin-top:4px}.th{width:48px!important;height:48px!important;object-fit:cover;border-radius:6px}
+#ov{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}#ov.hide{display:none}#ov img{max-width:94vw;max-height:92vh}
 </style></head><body>
 <header><b>Lost and found</b>
 <button id="tl" class="pri">I lost something</button><button id="tf">I found something</button></header>
@@ -44,7 +46,9 @@ video,canvas.snap{width:100%;max-width:640px;border-radius:14px;background:#000;
  <div id="fmsg"></div>
 </section>
 </main>
+<div id="ov" class="hide"><img alt=""></div>
 <script>
+document.addEventListener("click",e=>{const t=e.target;if(t.classList&&t.classList.contains("zoom")){document.querySelector("#ov img").src=t.src;document.getElementById("ov").classList.remove("hide")}else if(document.getElementById("ov").contains(t))document.getElementById("ov").classList.add("hide")});
 const CATS=["bag","bottle","laptop","cup","phone","book","umbrella","jacket","pen","keys","wallet","glasses"],COLS=["black","white","grey","red","orange","yellow","green","blue","purple","pink","brown"],
 ROOMS=["K1.03","K1.07","K2.11"],HEX={black:"#111",white:"#eee",grey:"#888",red:"#d33",orange:"#f80",yellow:"#fd2",green:"#3a4",blue:"#38d",purple:"#85c",pink:"#f8a",brown:"#852"};
 const $=id=>document.getElementById(id);let lcat=null,lcol=null,fcat=null,shot=null,stream=null;
@@ -56,8 +60,9 @@ ROOMS.forEach(r=>{$("lroom").add(new Option(r,r));$("froom").add(new Option(r,r)
 function show(w){$("lost").classList.toggle("hide",w!=="lost");$("found").classList.toggle("hide",w!=="found");
  $("tl").classList.toggle("pri",w==="lost");$("tf").classList.toggle("pri",w==="found");if(w==="found")cam();else stop()}
 $("tl").onclick=()=>show("lost");$("tf").onclick=()=>show("found");
-function card(r){const i=r.item;return `<div class="it"><img src="/${esc(i.crop_path)}" alt=""><div>${r.score?`<span class="sc">${Math.round(r.score*100)}%</span>`:""}
- <b>${esc(i.label)}</b><br><span class="sw" style="background:${HEX[i.color]||"#888"}"></span>${esc(i.color||"")} · ${esc(i.room_id)}
+function card(r){const i=r.item;const more=(i.images||[]).slice(1).map(p=>`<img class="zoom th" src="/${esc(p)}" alt="">`).join("");
+ return `<div class="it"><div><img class="zoom" src="/${esc(i.crop_path)}" alt=""><div class="thr">${more}</div></div><div>${r.score?`<span class="sc">${Math.round(r.score*100)}%</span>`:""}
+ <b>${esc(i.label)}</b>${i.brand?` <span class="mu">${esc(i.brand)}</span>`:""}<br><span class="sw" style="background:${HEX[i.color]||"#888"}"></span>${esc(i.color||"")} · ${esc(i.room_id)}
  <div class="mu">${esc((i.first_seen||"").replace("T"," ").slice(0,16))}</div>${i.note?`<div class="mu">${esc(i.note)}</div>`:""}
  ${r.why?`<div class="mu">${esc(r.why.join(", "))}</div>`:""}${i.label==="unknown"?`<select class="nameit" data-id="${esc(i.object_id)}"><option value="">Name it...</option>${CATS.map(c=>`<option>${c}</option>`).join("")}</select> `:""}<button data-id="${esc(i.object_id)}" class="pri claim">This is mine</button></div></div>`}
 async function search(){const text=[lcol,lcat,$("q").value].filter(Boolean).join(" ");const p=new URLSearchParams({q:text});
