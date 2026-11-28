@@ -12,3 +12,6 @@ Format: [from lane -> to lane] what you need. Owner marks DONE.
 
 ## 2026-11-28 Guard flow (software lane, for SPEC owner)
 Team decision: room camera takes a photo before and after class, the board compares and sends only the crop of the new item; a guard gets the alert on a phone (/guard, PIN), confirms and publishes it to the lost list. object_flag stays as is; the kiosk adds `status: pending|found|dismissed` and `guard_confirmed` (additive). SPEC and demo script still say "room camera" without the guard step: please add it.
+
+## 2026-11-28 Guard overview picture (SPEC owner: please confirm)
+SPEC says the full photo is deleted. For the guard to verify an alarm, the phone test now keeps ONE side-by-side overview (before | after, faces pixelated, red box) in `kiosk_data/private/`, served only with the guard token, and deletes it as soon as the guard publishes or dismisses. Photos with a face are discarded at once. If the jury reads the rule as "never keep the full photo", turn this off by not calling overview().

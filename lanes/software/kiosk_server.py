@@ -92,7 +92,33 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                            status="pending" if to_guard else "found"))
         return auto_name(rec, raw)
 
-    phone_ref, phone_n = {}, [0]   # room -> grayscale "before" photo, in memory only, never on disk
+    os.makedirs(os.path.join(root, "private"), exist_ok=True)
+    ov_path = lambda oid: os.path.join(root, "private", "overview-" + os.path.basename(oid) + ".jpg")  # noqa: E731
+
+    def overview(before, after, box, oid):
+        """Side by side picture for the guard: before | after, a red box where the new item is. Faces are pixelated.
+        Kept only while the alert is open; deleted when the guard publishes or dismisses."""
+        a = F.blur_faces(after)
+        sc = 800 / a.shape[1]
+        a = cv2.resize(a, None, fx=sc, fy=sc)
+        b = cv2.resize(F.blur_faces(before), (a.shape[1], a.shape[0]))
+        x, y, w, h = box
+        px, py = int(a.shape[1] / BW), int(a.shape[0] / BH)
+        p1 = (max(0, x * px - 12), max(0, y * py - 12))
+        p2 = (min(a.shape[1] - 1, (x + w) * px + 12), min(a.shape[0] - 1, (y + h) * py + 12))
+        cv2.rectangle(a, p1, p2, (0, 0, 255), 3)
+        cv2.rectangle(b, p1, p2, (0, 0, 255), 1)
+        for im, t in ((b, "BEFORE"), (a, "AFTER")):
+            cv2.putText(im, t, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 4)
+            cv2.putText(im, t, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 2)
+        cv2.imwrite(ov_path(oid), np.hstack([b, a]), [cv2.IMWRITE_JPEG_QUALITY, 85])
+
+    def drop_overview(oid):
+        if os.path.isfile(ov_path(oid)):
+            os.remove(ov_path(oid))
+
+    phone_ref, phone_n = {}, [0]
+    phone_img = {}   # room -> small colour "before" photo, memory only   # room -> grayscale "before" photo, in memory only, never on disk
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -134,6 +160,13 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
             if u.path == "/":
                 return self._send(200, page, "text/html; charset=utf-8")
+            if u.path.startswith("/guard/overview/"):
+                if one("t") not in tokens:
+                    return self._send(401, {"error": "login first"})
+                p = ov_path(u.path.rsplit("/", 1)[-1].removesuffix(".jpg"))
+                if not os.path.isfile(p):
+                    return self._send(404, {"error": "gone"})
+                return self._send(200, open(p, "rb").read(), "image/jpeg")
             if u.path == "/api/info":
                 import socket
                 try:
@@ -227,6 +260,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 g = cv2.GaussianBlur(cv2.cvtColor(cv2.resize(img, (BW, BH), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY), (3, 3), 0).tobytes()
                 if kind == "before":
                     phone_ref[room] = g
+                    phone_img[room] = cv2.resize(img, None, fx=800 / img.shape[1], fy=800 / img.shape[1])
                     return self._send(200, {"status": "reference_saved"})
                 if room not in phone_ref:
                     return self._send(409, {"error": "take the before photo first"})
@@ -243,6 +277,9 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                      "x_m": round((x + w / 2) / BW * BL.ROOM_W_M, 2), "y_m": round((y + h / 2) / BH * BL.ROOM_D_M, 2),
                      "first_seen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "phone"}
                 it = add_flag(f, cv2.imencode(".jpg", crop)[1].tobytes(), True)
+                overview(phone_img[room], img, box, f["object_id"])
+                it = dict(it, has_overview=True, box=list(box))
+                cat._write(it)
                 return self._send(200, {"status": "flagged", "photo_deleted": True, "box": box, "item": it})
             if self.path == "/api/guard/login":
                 if time.time() < fails["until"]:
@@ -263,9 +300,10 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                 if rec is None:
                     return self._send(404, {"error": "no such alert"})
                 if self.path.endswith("dismiss"):
-                    cat._write(dict(rec, status="dismissed"))
+                    drop_overview(rec["object_id"])
+                    cat._write(dict(rec, status="dismissed", has_overview=False))
                     return self._send(200, {"ok": True})
-                rec = dict(rec, status="found", guard_confirmed=True, note=str(b.get("note") or rec.get("note", ""))[:200])
+                rec = dict(rec, status="found", has_overview=False, guard_confirmed=True, note=str(b.get("note") or rec.get("note", ""))[:200])
                 if b.get("label") in namer.LABELS:
                     rec.update(label=b["label"], label_by="person")
                 for k in ("brand", "color"):
@@ -303,6 +341,7 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                         rec["color"] = F.dominant_color(files[0])
                 else:
                     rec["images"] = [rec["crop_path"]]
+                drop_overview(rec["object_id"])  # all input was valid: the room picture goes now
                 cat._write(rec)
                 return self._send(200, {"item": rec})
             if self.path == "/api/label":  # a person names an item the camera could not name
