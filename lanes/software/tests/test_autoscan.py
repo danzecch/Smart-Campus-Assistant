@@ -245,3 +245,22 @@ def test_works_without_campus_website(tmp_path, monkeypatch):
 def test_guard_page_shows_why_the_alert_came():
     html = open(os.path.join(os.path.dirname(K.__file__), "guard.html")).read()
     assert "alert_reason" in html
+
+
+def test_test_photos_kept_only_when_flag_set(tmp_path, monkeypatch, campus):
+    monkeypatch.setenv("KIOSK_KEEP_TEST_PHOTOS", "1")
+    srv, base = make(tmp_path, monkeypatch, campus[0], LAPTOP)
+    try:
+        scan(base, source="webcam_sim")
+        files = sorted(os.listdir(tmp_path / "test_photos"))
+        assert any(f.endswith(".jpg") for f in files) and any(f.endswith(".json") for f in files)
+        raw = json.load(open(tmp_path / "test_photos" / [f for f in files if f.endswith(".json")][0]))
+        assert raw == [{"name": "laptop", "conf": 0.8}]
+    finally:
+        srv.shutdown()
+
+
+def test_no_test_photos_by_default(kiosk, tmp_path):
+    monkeypatch_free = os.environ.pop("KIOSK_KEEP_TEST_PHOTOS", None)
+    scan(kiosk)
+    assert not any(tmp_path.rglob("test_photos"))

@@ -292,6 +292,12 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
         A photo with a person is thrown away. The booker is emailed now (campus_app), the guard only hears at end of day if
         nobody claimed it. Status 'waiting' = known, not yet shown to the guard or the public. The photo is never stored."""
         dets = det.detect(img)
+        if os.environ.get("KIOSK_KEEP_TEST_PHOTOS") == "1":  # TEST ONLY, off by default: keep the photo + raw detections for tuning
+            tp = os.path.join(root, "test_photos"); os.makedirs(tp, exist_ok=True)
+            stamp = f"{int(time.time())}-{source}"
+            cv2.imwrite(os.path.join(tp, stamp + ".jpg"), img)
+            with open(os.path.join(tp, stamp + ".json"), "w") as fh:
+                json.dump([{"name": d.name, "conf": round(float(d.conf), 2)} for d in dets], fh)
         if any(d.name == "person" and d.conf >= 0.30 for d in dets):
             return {"status": "person_in_photo", "photo_deleted": True, "items": []}
         found = sorted((d for d in dets if d.name in WATCH and d.conf >= WATCH_MIN_CONF), key=lambda d: -d.conf)[:BL.MAX_ITEMS]
