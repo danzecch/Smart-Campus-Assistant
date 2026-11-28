@@ -274,7 +274,14 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
                     c = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); c.connect(("10.255.255.255", 1)); ip = c.getsockname()[0]; c.close()
                 except OSError:
                     ip = None
-                return self._send(200, {"lan_ip": ip, "port": self.server.server_address[1], "tunnel_url": TUNNEL["url"]})
+                dns_ip = None
+                if TUNNEL["url"]:   # can THIS computer find the public address? (its DNS may still remember "not found")
+                    try:
+                        dns_ip = socket.gethostbyname(TUNNEL["url"].split("//", 1)[-1].split("/")[0])
+                    except OSError:
+                        pass
+                return self._send(200, {"lan_ip": ip, "port": self.server.server_address[1], "tunnel_url": TUNNEL["url"],
+                                        "tunnel_dns": dns_ip})
             if u.path == "/phone":
                 return self._send(200, phone_page, "text/html; charset=utf-8")
             if u.path == "/guard":

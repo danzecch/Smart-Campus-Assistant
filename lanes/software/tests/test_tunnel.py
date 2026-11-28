@@ -57,3 +57,18 @@ def test_fixed_tunnel_with_token_uses_the_fixed_address(tmp_path, monkeypatch):
     assert (d / "cloudflared.tok").read_text().strip() == "eyJ-test-token"
     assert K.TUNNEL["url"] == "https://lost.example.org"
     p.terminate()
+
+
+def test_info_tells_whether_this_computer_can_resolve_the_public_address(tmp_path, monkeypatch):
+    import socket
+    monkeypatch.setitem(K.TUNNEL, "url", "https://lost.example.org")
+    srv = K.make_server(str(tmp_path), port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    monkeypatch.setattr(socket, "gethostbyname", lambda h: "104.21.0.1")
+    assert json.loads(urllib.request.urlopen(base + "/api/info").read())["tunnel_dns"] == "104.21.0.1"
+    def boom(h):
+        raise socket.gaierror("nope")
+    monkeypatch.setattr(socket, "gethostbyname", boom)
+    assert json.loads(urllib.request.urlopen(base + "/api/info").read())["tunnel_dns"] is None
+    srv.shutdown()
