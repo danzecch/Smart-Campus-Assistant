@@ -48,3 +48,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: take two photos on the phone, banner at top turns green with SENT.
 - 2026-11-28: user asked for AAU account sign-in; AI had only proposed it and waited. Built a SIMULATED sign-in (@aau.at/@edu.aau.at address only, no password, nothing stored, session only) as a header button; claims use the signed-in identity instead of the name prompt. Not required to browse.
   Human to check: tap Sign in with AAU, then claim an item. SPEC owner to decide if real SSO is wanted.
+- 2026-11-28: asked that /phone clearly shows it simulates the 0.3 MP room camera, with an animation for the jury. AI added a SIMULATED badge, an animated ceiling-camera drawing, and a 4-step strip (phone photo, shrunk to 0.3 MP, sent, guard alerted) that lights up as it runs.
+  Human to check: open /phone, take two photos, watch the steps light up.

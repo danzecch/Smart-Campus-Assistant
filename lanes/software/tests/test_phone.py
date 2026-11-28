@@ -170,3 +170,10 @@ def test_guard_page_opens_native_camera_app():
     import os
     html = open(os.path.join(os.path.dirname(__file__), "..", "guard.html")).read()
     assert 'class="f-cam"' in html and 'capture="environment"' in html
+
+
+def test_phone_page_explains_it_simulates_the_03mp_room_camera():
+    import os
+    html = open(os.path.join(os.path.dirname(__file__), "..", "phone.html")).read()
+    assert "SIMULATED" in html and "0.3 MP" in html and 'id="flow"' in html and "@keyframes" in html
+    assert html.count('id="msg"') == 1 and html.count('id="room"') == 1
