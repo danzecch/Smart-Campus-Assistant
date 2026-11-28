@@ -26,3 +26,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-28: phone test no longer discards a photo on a (false) face; faces are pixelated instead. Reason: Haar detector gave false alarms. 154 pass.
 - 2026-11-28: phone page opens the live camera by itself (https via tunnel) with take-photo buttons, plus gallery pickers. Camera needs https, so only through the tunnel link. AI tested page content; human must try on the phone.
 - 2026-11-28: guard page photos: live camera (Snap/Done) or pick from gallery, several photos, remove with x. Human must try on phone (https link only for the live camera).
+- 2026-11-28: tunnel restarts itself when it dies (Mac sleep, network change). Found because the public link was dead after a long pause while the kiosk still ran. 155 pass.

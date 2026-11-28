@@ -24,3 +24,16 @@ def test_info_reports_the_tunnel_url(tmp_path, monkeypatch):
 
 def test_no_binary_means_no_tunnel(tmp_path):
     assert K.start_tunnel(8080, str(tmp_path / "missing")) is None
+
+
+def test_a_dead_tunnel_is_started_again(tmp_path, monkeypatch):
+    import time
+    fake = tmp_path / "cloudflared"
+    fake.write_text('#!/bin/sh\necho "$$ https://fake-one-two.trycloudflare.com" >&2\necho x >> "$0.runs"\n'
+                    '[ "$(wc -l < "$0.runs")" -ge 2 ] && exec sleep 30\nsleep 1\n')
+    fake.chmod(0o755)
+    monkeypatch.setitem(K.TUNNEL, "url", None)
+    K.start_tunnel(8080, str(fake), restart_s=0.2)
+    time.sleep(3.5)
+    runs = len((tmp_path / "cloudflared.runs").read_text().split())
+    assert runs >= 2 and K.TUNNEL["url"] == "https://fake-one-two.trycloudflare.com"

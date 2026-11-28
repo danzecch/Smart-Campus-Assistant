@@ -55,7 +55,7 @@ def parse_tunnel_url(line: str):
     return m.group(0) if m else None
 
 
-def start_tunnel(port: int, binary: str = TUNNEL_BIN):
+def start_tunnel(port: int, binary: str = TUNNEL_BIN, restart_s: float = 5.0):
     """Optional: only when .tools/cloudflared exists (install_tunnel.command puts it there). Free, no account.
     Everything still runs on this computer; the tunnel only forwards web requests to it."""
     import atexit
@@ -69,20 +69,36 @@ def start_tunnel(port: int, binary: str = TUNNEL_BIN):
         os.kill(int(open(pidf).read()), signal.SIGTERM)
     except (OSError, ValueError):
         pass
-    p = subprocess.Popen([binary, "tunnel", "--no-autoupdate", "--url", f"http://localhost:{port}"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    open(pidf, "w").write(str(p.pid))
-    atexit.register(p.terminate)
-    signal.signal(signal.SIGTERM, lambda *a: (p.terminate(), os._exit(0)))
+    cur = {}
 
-    def read():
-        for line in p.stderr:
-            u = parse_tunnel_url(line)
-            if u:
-                TUNNEL["url"] = u
-                print("public link:", u, flush=True)
-    threading.Thread(target=read, daemon=True).start()
-    return p
+    def spawn():
+        p = subprocess.Popen([binary, "tunnel", "--no-autoupdate", "--url", f"http://localhost:{port}"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        cur["p"] = p
+        open(pidf, "w").write(str(p.pid))
+        TUNNEL["url"] = None
+
+        def read():
+            for line in p.stderr:
+                u = parse_tunnel_url(line)
+                if u:
+                    TUNNEL["url"] = u
+                    print("public link:", u, flush=True)
+        threading.Thread(target=read, daemon=True).start()
+        return p
+
+    def watch():  # the Mac slept or the network changed: the tunnel dies, start a new one (new link)
+        while True:
+            cur["p"].wait()
+            TUNNEL["url"] = None
+            time.sleep(restart_s)
+            spawn()
+
+    first = spawn()
+    atexit.register(lambda: cur["p"].terminate())
+    signal.signal(signal.SIGTERM, lambda *a: (cur["p"].terminate(), os._exit(0)))
+    threading.Thread(target=watch, daemon=True).start()
+    return first
 
 
 def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0.1"):
