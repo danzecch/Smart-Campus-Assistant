@@ -1,0 +1,7 @@
+{
+ "feature": "log(median over 49 subcarrier groups of slow(0.5-3Hz)/fast(5-10Hz) energy), magnitude, 2s window @20pkt/s",
+ "coef": 3.59275221824646,
+ "intercept": -0.193631112575531,
+ "threshold": 0.053894925862550735,
+ "decision": "occupied if mean p over last 15 windows (30 s) > 0.5"
+}

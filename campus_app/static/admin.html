@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Console</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+  .kpi > div { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .kpi b { display: block; font-size: 22px; }
+  .stages { display: flex; gap: 4px; margin-top: 6px; }
+  .stages span { flex: 1; height: 10px; border-radius: 4px; background: var(--line); }
+  .stages span.on { background: var(--ghost); }
+  details summary { cursor: pointer; }
+  pre { white-space: pre-wrap; font: 12.5px/1.4 ui-monospace, Menlo, monospace; margin: 6px 0 0; color: var(--muted); }
+</style>
+</head><body>
+<main>
+  <div class="card pad row">
+    <div><h2 style="margin:0">Admin console</h2><div class="muted small" id="cfg"></div></div>
+    <span class="spacer"></span><span class="small muted" id="upd"></span>
+    <form id="linkForm" class="row" style="width:100%;margin-top:6px">
+      <span class="small muted">Public link for phones (QR codes, email links):</span>
+      <input id="pubLink" style="flex:1;min-width:240px" placeholder="https://xxxx.lhr.life">
+      <button class="btn sm">Save</button><span class="small" id="linkRes"></span>
+    </form>
+  </div>
+
+  <div class="grid2" style="margin-top:14px">
+    <div class="card pad" id="sensorCard"><div class="row"><h3 style="margin:0">Wi-Fi presence sensor</h3><span class="spacer"></span>
+      <label for="boardRoom" style="margin:0">Board is installed in</label>
+      <select id="boardRoom" style="width:auto"></select></div>
+      <div class="muted small" style="margin:4px 0 10px">The board's readings (and its lost-item photos) go to this room.</div>
+      <div id="sensor">…</div>
+      <div class="chartbox" id="chart" style="margin-top:12px;height:200px"></div>
+      <div class="chartlegend"><span><i style="background:var(--brand)"></i>presence score (30-s avg)</span>
+        <span><i style="background:var(--booked);opacity:.3"></i>board: occupied</span><span><i style="background:var(--free);opacity:.3"></i>board: empty</span>
+        <span><i style="background:var(--ghost)"></i>booking released</span></div></div>
+    <div class="card pad"><h3>Demo controls</h3>
+      <div class="muted small">CSI replay: recorded Wi-Fi CSI streamed to the board over MQTT (2-s windows, 49 subcarrier groups). The board decides on its own.</div>
+      <div class="bigbtns" id="scen"></div>
+      <div class="small muted" style="margin-top:6px">Session: <span id="scenAlt"></span></div>
+      <label>Upload a test lost item (photo crop)</label>
+      <form id="lostForm" class="row">
+        <select id="lRoom" style="width:auto"></select>
+        <input id="lLabel" placeholder="label, e.g. umbrella" style="width:150px">
+        <input id="lFile" type="file" accept=".jpg,.jpeg,.png" required style="width:200px">
+        <button class="btn sm primary">Upload</button>
+      </form>
+      <div class="muted small" style="margin-top:4px">The person who booked the room last gets an email with the photo.</div>
+      <label>Send a test email</label>
+      <form id="mailForm" class="row"><input id="mTo" type="email" placeholder="you@example.org" style="width:240px" required>
+        <button class="btn sm">Send test</button><span class="small" id="mRes"></span></form>
+    </div>
+  </div>
+
+  <div class="card pad" style="margin-top:14px"><h3>Bookings (today and upcoming)</h3>
+    <div class="scroll"><table id="bk"></table></div></div>
+
+  <div class="grid2" style="margin-top:14px">
+    <div class="card pad"><h3>Email outbox</h3><div class="scroll" id="mails"></div></div>
+    <div class="card pad"><h3>Events</h3><div class="scroll"><table id="ev"></table></div></div>
+  </div>
+
+  <div class="card pad" style="margin-top:14px"><h3>Lost items</h3><div class="scroll"><table id="lost"></table></div></div>
+
+  <div class="card pad" style="margin-top:14px"><h3>Door displays</h3><div class="row" id="doors"></div></div>
+</main>
+<script src="/static/common.js"></script>
+<script>
+header("/admin");
+let KEY = ""; try { KEY = localStorage.getItem("adminKey") || ""; } catch (e) {}
+const A = (url, opts = {}) => api(url, {...opts, headers: {"X-Admin-Key": KEY}});
+const dt = s => s ? `${s.slice(8, 10)}.${s.slice(5, 7)} ${s.slice(11, 16)}` : "";
+
+async function load() {
+  let d;
+  try { d = await A("/api/admin/overview"); }
+  catch (e) {
+    if (e.status === 401) { KEY = prompt("Admin key (ADMIN_KEY in .env):") || ""; try { localStorage.setItem("adminKey", KEY); } catch (e2) {} return load(); }
+    $("#upd").textContent = "offline: " + e.message; return;
+  }
+  $("#upd").textContent = "updated " + new Date().toLocaleTimeString();
+  $("#cfg").innerHTML = `Email sending: ${d.smtp ? '<span class="tag sent">SMTP configured</span>' : '<span class="tag not">not configured – fill in .env</span>'}
+    · Board link (MQTT): ${!d.mqtt.enabled ? '<span class="tag not">off</span>' : !d.mqtt.connected ? '<span class="tag not">connecting to broker…</span>'
+      : d.mqtt.board_online ? `<span class="tag sent">board online</span> <span class="small">${d.mqtt.results} results, last ${d.mqtt.last_result}</span>`
+      : '<span class="tag ghost">broker ok, waiting for board</span>'} <span class="small muted">${esc(d.mqtt.host)} · ${esc(d.mqtt.topic)}</span>`;
+  const lastMail = d.emails.find(m => m.status === "sent" || m.status === "failed");
+  if (lastMail && lastMail.status === "failed")
+    $("#cfg").innerHTML += `<div class="err" style="margin-top:6px">⚠ Last email FAILED (${dt(lastMail.ts)} to ${esc(lastMail.to_addr)}): ${esc(lastMail.error)}</div>`;
+  if (document.activeElement !== $("#pubLink")) $("#pubLink").value = d.base_url;
+
+  // sensor
+  const br = $("#boardRoom");
+  if (document.activeElement !== br) {
+    br.innerHTML = d.rooms.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
+    br.value = d.board_room || "";
+  }
+  $("#sensor").innerHTML = d.sensor_rooms.map(s => {
+    const sen = s.sensor;
+    return `<div class="row"><b style="font-size:17px">${esc(s.room.name)}</b>${pill(s)}<span class="spacer"></span>
+      <span class="small muted">${sen.online ? "board online · last result " + dt(sen.updated) : "board offline"}</span></div>
+      <div class="kpi"><div><span class="muted small">Board decision (30 s)</span><b>${sen.occupied === 1 ? "OCCUPIED" : sen.occupied === 0 ? "EMPTY" : "–"}</b></div>
+        <div><span class="muted small">Presence probability</span><b>${sen.p30 != null ? Math.round(sen.p30 * 100) + "%" : "–"}</b></div>
+        <div><span class="muted small">Empty windows in a row</span><b>${sen.empty_windows}/${RULES.windows_to_release || 10}</b>
+          <div class="stages">${[...Array(RULES.windows_to_release || 10).keys()].map(i => `<span class="${i < sen.empty_windows ? "on" : ""}"></span>`).join("")}</div></div></div>
+      <div class="small muted" style="margin-top:8px">${s.current ? `Current booking: <b>${esc(s.current.title)}</b> (${esc(s.current.name)}, ${hm(s.current.start)}–${hm(s.current.end)}) – released after ${RULES.windows_to_release || 10} empty windows in a row (${(RULES.windows_to_release || 10) * (RULES.window_s || 2)} s).` : "No booking right now."}</div>`;
+  }).join("") || "No sensor rooms.";
+
+  const kind = d.scenario && d.scenario.startsWith("occupied") ? "occupied" : "empty", rec = d.scenario ? d.scenario.slice(-1) : "a";
+  $("#scen").innerHTML = `<button class="btn ${kind === "occupied" ? "on" : ""}" onclick="scen('occupied_${rec}')">📶 CSI recording: 1 person, magnitude</button>
+    <button class="btn ${kind === "empty" ? "on" : ""}" onclick="scen('empty_${rec}')">📶 CSI recording: empty room, magnitude</button>`;
+  $("#scenAlt").innerHTML = ["a", "b"].map(x => `<a href="#" onclick="scen('${kind}_${x}');return false" style="${x === rec ? "font-weight:700" : ""}">${x === "a" ? "10-min session" : "3-min session"}</a>`).join(" · ");
+
+  $("#bk").innerHTML = `<tr><th>Room</th><th>When</th><th>Title</th><th>Booked by</th><th>Status</th><th></th></tr>` +
+    d.bookings.map(b => `<tr><td>${esc(b.room_name)}</td><td>${dt(b.start)}–${hm(b.end)}${b.released_at ? `<div class="small muted">released ${hm(b.released_at)}</div>` : ""}</td><td>${esc(b.title)}</td>
+      <td>${esc(b.name)}<div class="small muted">${esc(b.email)}</div></td>
+      <td><span class="tag ${b.status === "released" ? "ghost" : b.status === "cancelled" ? "skipped" : ""}">${b.status}</span> <span class="small muted">${b.source}</span></td>
+      <td>${b.status === "active" ? `<button class="btn sm" onclick="cancelB(${b.id})">Cancel</button>` : ""}</td></tr>`).join("");
+
+  $("#mails").innerHTML = d.emails.length ? d.emails.map(m => `<details style="border-bottom:1px solid var(--line);padding:6px 0">
+      <summary><span class="tag ${m.status.split(" ")[0]}">${m.status}</span> <b>${esc(m.subject)}</b>
+        <div class="small muted">to ${esc(m.to_addr)} · ${dt(m.ts)} · ${m.kind}${m.attachment ? " · 📎 photo" : ""}${m.error ? " · " + esc(m.error) : ""}</div></summary>
+      <pre>${esc(m.body)}</pre></details>`).join("") : `<div class="muted small">No emails yet.</div>`;
+
+  const icon = {ghost: "👻", empty: "○", occupied: "●", booking: "＋", cancel: "✕", lost: "🔎", claim: "✓", snapshot: "📷", scenario: "⚙"};
+  $("#ev").innerHTML = d.events.map(e => `<tr><td class="small muted" style="white-space:nowrap">${dt(e.ts)}</td>
+    <td>${icon[e.kind] || "·"} ${esc(e.message)}</td></tr>`).join("");
+
+  $("#lost").innerHTML = `<tr><th>Photo</th><th>Item</th><th>Room</th><th>Found</th><th>Status</th><th>Claimed by</th></tr>` +
+    d.lost.map(l => `<tr><td>${l.image ? `<img src="/uploads/${encodeURIComponent(l.image)}" style="width:70px;border-radius:6px">` : ""}</td>
+      <td>${esc(l.label)}</td><td>${esc(l.room_name)}</td><td>${dt(l.ts)}</td>
+      <td><select onchange="lostStatus(${l.id}, this.value)" style="width:auto">${["found", "claimed", "returned"].map(s =>
+        `<option ${s === l.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+      <td class="small">${esc(l.claimed_by || "")}</td></tr>`).join("");
+
+  if (!$("#lRoom").options.length) {
+    const rooms = await api("/api/rooms");
+    $("#lRoom").innerHTML = rooms.map(s => `<option value="${s.room.id}" ${s.room.sensor ? "selected" : ""}>${esc(s.room.name)}</option>`).join("");
+    $("#doors").innerHTML = rooms.map(s => `<a class="btn sm" href="/display/${s.room.id}" target="_blank">${esc(s.room.name)}</a>`).join("");
+  }
+}
+$("#linkForm").onsubmit = async e => {
+  e.preventDefault();
+  try { await A("/api/admin/public-link", {method: "POST", body: JSON.stringify({url: $("#pubLink").value})});
+    $("#linkRes").textContent = "saved"; $("#pubLink").blur(); load(); }
+  catch (err) { $("#linkRes").textContent = err.message; }
+};
+$("#boardRoom").onchange = async e => {
+  await A("/api/admin/board-room", {method: "POST", body: JSON.stringify({room_id: e.target.value})});
+  e.target.blur(); load();
+};
+async function scen(name) { await A("/api/admin/scenario", {method: "POST", body: JSON.stringify({name})}); load(); }
+async function cancelB(id) { if (confirm("Cancel this booking?")) { await A(`/api/admin/bookings/${id}/cancel`, {method: "POST"}); load(); } }
+async function lostStatus(id, status) { await A(`/api/admin/lost/${id}/status`, {method: "POST", body: JSON.stringify({status})}); }
+$("#lostForm").onsubmit = async e => {
+  e.preventDefault();
+  const fd = new FormData(); fd.append("room", $("#lRoom").value); fd.append("label", $("#lLabel").value); fd.append("image", $("#lFile").files[0]);
+  const r = await fetch("/api/lost-items", {method: "POST", body: fd});
+  if (!r.ok) alert("Upload failed: " + (await r.text())); else { $("#lostForm").reset(); load(); }
+};
+$("#mailForm").onsubmit = async e => {
+  e.preventDefault();
+  try { await A("/api/admin/test-email", {method: "POST", body: JSON.stringify({to: $("#mTo").value})}); $("#mRes").textContent = "queued – see outbox"; load(); }
+  catch (err) { $("#mRes").textContent = err.message; }
+};
+load(); setInterval(load, 3000);
+const chart = () => drawSensorChart($("#chart"), 4);
+chart(); setInterval(chart, 2000);
+startToasts();
+</script>
+</body></html>
