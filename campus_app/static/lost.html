@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lost &amp; Found</title>
+<link rel="stylesheet" href="/static/style.css">
+</head><body>
+<main>
+  <div class="card pad">
+    <h2>Lost &amp; found</h2>
+    <div class="muted small">When a room becomes empty, its camera checks for items left behind. Only the spot with the
+      item is photographed, never people. The person who booked the room before gets an email with the photo.</div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm on" data-f="found">Waiting for owner</button><button class="btn sm" data-f="all">All</button>
+      <span class="spacer"></span><select id="room" style="width:auto"><option value="">All rooms</option></select>
+    </div>
+  </div>
+  <div class="items" id="items" style="margin-top:14px"></div>
+</main>
+<div class="modal" id="claimModal"><div class="card">
+  <h2>This is mine</h2><div class="muted small" id="claimInfo"></div>
+  <form id="claimForm"><label>Your name</label><input id="cn" required maxlength="60">
+    <label>Email</label><input id="ce" type="email" required>
+    <div class="err" id="cerr"></div>
+    <div class="row" style="margin-top:12px"><span class="spacer"></span><button type="button" class="btn" id="cx">Cancel</button>
+      <button class="btn primary">Claim item</button></div></form></div></div>
+<script src="/static/common.js"></script>
+<script>
+header("/lost");
+let filter = "found", ITEMS = [];
+const STATUS = {found: ["Waiting for owner", "s-ghost"], claimed: ["Claimed", "s-walkin"], returned: ["Returned", "s-free"]};
+
+async function load() {
+  ITEMS = await api("/api/lost");
+  const rooms = [...new Map(ITEMS.map(i => [i.room_id, i.room_name])).entries()];
+  const sel = $("#room"), keep = sel.value;
+  sel.innerHTML = `<option value="">All rooms</option>` + rooms.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("");
+  sel.value = keep;
+  render();
+}
+function render() {
+  const list = ITEMS.filter(i => (filter === "all" || i.status === filter) && (!$("#room").value || i.room_id === $("#room").value));
+  $("#items").innerHTML = list.length ? list.map(i => {
+    const [st, cls] = STATUS[i.status];
+    const when = parseLocal(i.ts);
+    return `<div class="card item" id="item-${i.id}">
+      ${i.image ? `<img src="/uploads/${encodeURIComponent(i.image)}" alt="${esc(i.label)}">` : `<img alt="">`}
+      <div class="body"><div class="row"><b>${esc(i.label)}</b><span class="spacer"></span><span class="pill ${cls}">${st}</span></div>
+        <div class="muted small">${esc(i.room_name)} · ${when.toLocaleDateString()} ${pad(when.getHours())}:${pad(when.getMinutes())}
+          ${i.confidence != null ? ` · ${Math.round(i.confidence * 100)}% sure` : ""}</div>
+        ${i.status === "found" ? `<button class="btn sm primary" style="margin-top:8px" onclick="claim(${i.id})">This is mine</button>` : ""}
+      </div></div>`;
+  }).join("") : `<div class="card pad muted">No items here. 🎉</div>`;
+  if (location.hash) { const el = document.querySelector(location.hash); if (el) el.scrollIntoView({block: "center"}); }
+}
+function claim(id) {
+  const i = ITEMS.find(x => x.id === id);
+  $("#claimInfo").textContent = `${i.label} · ${i.room_name}`; $("#cerr").textContent = "";
+  try { $("#cn").value = localStorage.getItem("bkName") || ""; $("#ce").value = localStorage.getItem("bkEmail") || ""; } catch (e) {}
+  $("#claimModal").classList.add("open");
+  $("#claimForm").onsubmit = async ev => {
+    ev.preventDefault();
+    try { await api(`/api/lost/${id}/claim`, {method: "POST", body: JSON.stringify({name: $("#cn").value, email: $("#ce").value})});
+      $("#claimModal").classList.remove("open"); load(); }
+    catch (e) { $("#cerr").textContent = e.message; }
+  };
+}
+$("#cx").onclick = () => $("#claimModal").classList.remove("open");
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
+  filter = b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b)); render(); });
+$("#room").onchange = render;
+load(); setInterval(load, 10000);
+</script>
+</body></html>

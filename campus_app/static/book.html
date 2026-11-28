@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book Room</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .big { font-size: 26px; font-weight: 700; color: var(--brand); }
+  .quick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+  .quick .btn { padding: 14px; font-size: 16px; text-align: center; }
+  .quick .btn.sel { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .quick .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .done { text-align: center; padding: 28px 16px; }
+  .done .tick { font-size: 46px; color: var(--free); }
+</style>
+</head><body>
+<main class="narrow">
+  <div class="card pad" id="box">Loading…</div>
+  <p class="small muted" style="text-align:center"><a href="/">See all rooms</a></p>
+</main>
+<script src="/static/common.js"></script>
+<script>
+header("");
+const roomId = location.pathname.split("/").pop();
+let st, chosen = null, startAt = null;
+
+function slotNow() { const n = new Date(); n.setSeconds(0, 0); n.setMinutes(n.getMinutes() < 30 ? 0 : 30); return n; }
+
+async function load() {
+  try { st = await api(`/api/rooms/${roomId}`); } catch (e) { $("#box").innerHTML = "<h2>Room not found</h2>"; return; }
+  const r = st.room, cur = st.current;
+  // book "now" if free, otherwise from the end of the current booking
+  startAt = cur ? parseLocal(cur.end) : slotNow();
+  if (startAt.getHours() < RULES.open) startAt.setHours(RULES.open, 0, 0, 0);   // closed at night: first slot 06:00
+  const limit = st.next.find(b => parseLocal(b.start) > startAt);
+  const maxMin = Math.min(RULES.max_hours * 60, limit ? (parseLocal(limit.start) - startAt) / 60000 : 999,
+                          (new Date(startAt).setHours(24, 0, 0, 0) - startAt) / 60000);
+  const opts = [30, 60, 90, 120, 180, 240];
+  $("#box").innerHTML = `
+    <div class="row"><span class="big">${esc(r.name)}</span><span class="spacer"></span>${pill(st)}</div>
+    <div class="muted small">${esc(r.location)} · max. ${r.capacity} people</div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <h3>${cur ? `Book after the current booking (from ${hm(cur.end)})` : `Book now, from ${pad(startAt.getHours())}:${pad(startAt.getMinutes())}`}</h3>
+    ${maxMin < 30 ? `<p class="err">No free 30-minute slot right now. <a href="/">Pick another time</a>.</p>` : `
+    <div class="quick">${opts.map(m => `<button class="btn" data-m="${m}" ${m > maxMin ? "disabled" : ""}>
+      ${m < 60 ? m + " min" : m / 60 + " h"}<div class="small muted">until ${hmOf(new Date(startAt.getTime() + m * 60000))}</div></button>`).join("")}</div>
+    ${limit ? `<p class="small muted">Next booking at ${hm(limit.start)}.</p>` : ""}
+    <form id="f">
+      <label>Title / purpose</label><input id="t" maxlength="80" required placeholder="e.g. Study session">
+      <label>Your name</label><input id="n" maxlength="60" autocomplete="name" required>
+      <label>Email (confirmation + cancel link)</label><input id="e" type="email" autocomplete="email" required>
+      <div class="err" id="err"></div>
+      <button class="btn primary" style="width:100%;margin-top:14px;padding:12px">Book ${esc(r.name)}</button>
+    </form>`}`;
+  try { $("#n").value = localStorage.getItem("bkName") || ""; $("#e").value = localStorage.getItem("bkEmail") || ""; } catch (e) {}
+  document.querySelectorAll(".quick .btn").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".quick .btn").forEach(x => x.classList.remove("sel"));
+    b.classList.add("sel"); chosen = Number(b.dataset.m);
+  });
+  const first = document.querySelector(".quick .btn:not([disabled])");
+  if (first) { first.classList.add("sel"); chosen = Number(first.dataset.m); }
+  if ($("#f")) $("#f").onsubmit = submit;
+}
+function releaseText() {
+  const secs = Math.round((RULES.release_after_min || 1.6667) * 60), m = Math.floor(secs / 60), sc = secs % 60;
+  return !m ? `${sc} s` : (sc ? `${m} min ${sc} s` : `${m} min`);
+}
+function hmOf(d) { return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+
+async function submit(ev) {
+  ev.preventDefault();
+  if (!chosen) { $("#err").textContent = "Choose how long you need the room."; return; }
+  const end = new Date(startAt.getTime() + chosen * 60000);
+  try { localStorage.setItem("bkName", $("#n").value); localStorage.setItem("bkEmail", $("#e").value); } catch (e) {}
+  try {
+    const r = await api("/api/bookings", {method: "POST", body: JSON.stringify({room_id: roomId, title: $("#t").value,
+      name: $("#n").value, email: $("#e").value, start: isoMin(startAt), end: isoMin(end), source: "qr"})});
+    $("#box").innerHTML = `<div class="done"><div class="tick">✓</div><h2>${esc(st.room.name)} is yours</h2>
+      <p>${hmOf(startAt)}–${hmOf(end)} · ${esc(r.booking.title)}</p>
+      <p class="muted small">${r.email_configured ? "A confirmation with a cancel link was sent to your email." :
+        "Booking saved (email sending is not set up on this server)."}<br>
+      If nobody is detected in the room for ${releaseText()}, it is released for others.</p></div>`;
+  } catch (e) { $("#err").textContent = e.message; }
+}
+api("/api/now").then(d => { RULES = d.rules; load(); }).catch(load);
+</script>
+</body></html>

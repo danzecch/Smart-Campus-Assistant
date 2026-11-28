@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live Floor Map</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .maplayout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .maplayout { grid-template-columns: 1fr; } }
+  .now { font-size: 15px; margin-top: 8px; }
+  .now b { font-size: 18px; }
+</style>
+</head><body>
+<main>
+  <div class="maplayout">
+    <div>
+      <div class="mapwrap">
+        <h3>// <span data-i18n>Building Z – floor 1</span>, live</h3>
+        <div class="floor">
+          <div class="rowz" style="grid-template-columns: 1fr 1fr" id="zTop"></div>
+          <div class="corridor" data-i18n>corridor</div>
+          <div class="rowz" style="grid-template-columns: 1fr 1fr 1fr" id="zBottom"></div>
+        </div>
+        <h3 style="margin-top:22px">// <span data-i18n>Library – group rooms & Smart Boxes</span></h3>
+        <div class="floor"><div class="rowz" style="grid-template-columns: repeat(3, 1fr)" id="lib"></div></div>
+        <div class="maplegend"><span class="o" data-i18n>occupied</span><span class="b" data-i18n>booked</span>
+          <span class="g" data-i18n>ghost booking</span><span class="f" data-i18n>free now</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="card pad">
+        <div class="row"><h3 style="margin:0" data-i18n>What the Wi-Fi sensor sees</h3><span class="spacer"></span><span id="sensorRoom" class="pill s-free"></span></div>
+        <div class="chartbox" id="chart" style="margin-top:8px"></div>
+        <div class="chartlegend"><span><i style="background:var(--brand)"></i><span data-i18n>presence score (30 s average)</span></span>
+          <span><i style="background:var(--booked);opacity:.3"></i><span data-i18n>occupied</span></span>
+          <span><i style="background:var(--free);opacity:.3"></i>empty</span>
+          <span><i style="background:var(--ghost)"></i><span data-i18n>released</span></span></div>
+        <div class="now" id="now"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/static/common.js"></script>
+<script>
+header("/map");
+startToasts();
+let LOST = {};
+
+function mapState(s) {
+  if (s.state === "ghost") return "ghost";
+  if (s.state === "walkin" || (s.state === "booked" && s.sensor.occupied === 1)) return "occupied";
+  if (s.state === "booked") return "booked";
+  return "free";
+}
+function roomTile(s) {
+  const r = s.room, st = mapState(s);
+  const txt = {occupied: t("occupied"), booked: t("booked"), ghost: `${t("booked")} · 0 ${t("people")}`, free: t("free now")}[st];
+  const sub = s.current ? `${esc(s.current.title)} · ${hm(s.current.start)}–${hm(s.current.end)}` : "";
+  return `<a class="mroom ${st} ${r.sensor ? "sensor" : ""}" href="/display/${r.id}" target="_blank" title="${esc(sub)}">
+    <span class="nm">${esc(r.name)}</span>
+    ${LOST[r.id] ? `<span class="lostdot">${t("lost item")}<i></i></span>` : ""}
+    <span class="st">${txt}${st === "occupied" || st === "booked" ? ` · ${r.capacity}` : ""}</span></a>`;
+}
+
+async function loadRooms() {
+  const st = await api("/api/rooms"), by = Object.fromEntries(st.map(s => [s.room.id, s]));
+  $("#zTop").innerHTML = ["z-1-08", "z-1-09"].map(id => roomTile(by[id])).join("");
+  $("#zBottom").innerHTML = ["z-1-10", "z-1-11", "z-1-12"].map(id => roomTile(by[id])).join("");
+  $("#lib").innerHTML = ["groupwork-1", "groupwork-2", "smartbox-1", "smartbox-2", "smartbox-3", "smartbox-4"].map(id => roomTile(by[id])).join("");
+  const sr = st.find(s => s.room.sensor);
+  if (sr) {
+    $("#sensorRoom").className = `pill ${STATE_CLASS[sr.state]}`;
+    $("#sensorRoom").textContent = `📶 ${sr.room.name}`;
+    const sen = sr.sensor;
+    $("#now").innerHTML = !sen.online ? `<span class="muted">${t("waiting for the board…")}</span>` :
+      `<b>${sen.occupied === 1 ? "OCCUPIED" : sen.occupied === 0 ? "EMPTY" : "…"}</b> · ${pill(sr)}` +
+      (sr.state === "ghost" ? ` · ${t("released in")} ~${Math.max(0, ((RULES.windows_to_release || 5) - sen.empty_windows) * (RULES.window_s || 2))} s` : "");
+  }
+}
+async function loadLost() {
+  const items = await api("/api/lost");
+  LOST = {}; items.filter(i => i.status === "found").forEach(i => LOST[i.room_id] = true);
+}
+api("/api/now").then(d => RULES = d.rules).finally(() => { loadLost().then(loadRooms); });
+setInterval(loadRooms, 3000); setInterval(loadLost, 15000);
+const chart = () => drawSensorChart($("#chart"), 4);
+chart(); setInterval(chart, 2000);
+</script>
+</body></html>
