@@ -98,3 +98,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: keep the ball fully inside the picture.
 - 2026-11-29 asked: remove "upload test lost item" from the admin page. AI: removed the form and its script, added the pop-up script line (campus_app/static/admin.html is Nebi's file: edited on Daniele's request, Nebi must pull). JS syntax checked, campus tests pass.
   Human check: reload /admin, the upload box is gone, pop-ups still show.
+- 2026-11-29 asked: PDF of how everything works for jury questions. AI: wrote a 4 page brief (flow, real vs simulated, honest numbers, privacy, 16 Q&A, rubric, checklist) at lanes/software/JURY-BRIEF.pdf.
+  Human check: read it once and fix anything that does not match what you will say.
