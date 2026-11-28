@@ -62,3 +62,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human to check: tell teammate to read docs/requests.md; decide on real email vs simulated.
 - 2026-11-28: asked if several left items are detected. It found only the biggest one. AI added changed_boxes (up to 4 items, largest first), one alert per item on /phone, board flags each; phone page shows all crops. Tests added.
   Human to check: put two objects in the room before the AFTER photo, the guard gets two alerts.
+- 2026-11-28: asked for a board connections picture and to test everything for the ESP32. AI drew static + animated diagram, added multi-item + light removal to the C++ core of room_node.ino and a host compile test against board_logic.py (8 tests, mutation checked).
+  Human to check: open the animated svg in Chrome; Velxio live run still needs a human (webcam).

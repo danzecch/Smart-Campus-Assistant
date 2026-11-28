@@ -31,44 +31,68 @@ bool grabGray(uint8_t* out) {
   return true;
 }
 
+// ---- CORE BEGIN (identical to board_logic.py: block means, light removal, up to MAX_ITEMS new items; tested by tests/test_board_cpp.py)
+const int MAX_ITEMS = 4;
+const int BWN = W / BLOCK, BHN = H / BLOCK, NB = BWN * BHN;
+
 void blockMeans(const uint8_t* f, int* o) {
-  int bw = W / BLOCK, bh = H / BLOCK;
-  for (int by = 0; by < bh; by++) for (int bx = 0; bx < bw; bx++) {
+  for (int by = 0; by < BHN; by++) for (int bx = 0; bx < BWN; bx++) {
     int s = 0;
     for (int j = 0; j < BLOCK; j++) for (int i = 0; i < BLOCK; i++) s += f[(by * BLOCK + j) * W + bx * BLOCK + i];
-    o[by * bw + bx] = s / (BLOCK * BLOCK);
+    o[by * BWN + bx] = s / (BLOCK * BLOCK);
   }
 }
 
-// largest connected group of changed blocks -> box in pixels; false if nothing new
-bool changedBox(const uint8_t* cur, int* bx0, int* by0, int* bw_, int* bh_) {
-  const int bw = W / BLOCK, bh = H / BLOCK, n = bw * bh;
-  static int a[(W / BLOCK) * (H / BLOCK)], b[(W / BLOCK) * (H / BLOCK)], d[(W / BLOCK) * (H / BLOCK)];
-  static uint8_t hit[(W / BLOCK) * (H / BLOCK)], seen[(W / BLOCK) * (H / BLOCK)];
-  static int stack[(W / BLOCK) * (H / BLOCK)], best[(W / BLOCK) * (H / BLOCK)], grp[(W / BLOCK) * (H / BLOCK)];
-  blockMeans(ref, a); blockMeans(cur, b);
-  for (int i = 0; i < n; i++) d[i] = b[i] - a[i];
-  int srt[(W / BLOCK) * (H / BLOCK)]; memcpy(srt, d, sizeof(int) * n);
-  for (int i = 1; i < n; i++) { int v = srt[i], j = i - 1; while (j >= 0 && srt[j] > v) { srt[j + 1] = srt[j]; j--; } srt[j + 1] = v; }
-  int shift = srt[n / 2];                       // global light change = median difference
-  for (int i = 0; i < n; i++) { hit[i] = abs(d[i] - shift) > THRESH; seen[i] = 0; }
-  int bestN = 0;
-  for (int s = 0; s < n; s++) {
+int medianOf(int* v, int n) {                   // sorted(v)[n // 2]
+  for (int i = 1; i < n; i++) { int x = v[i], j = i - 1; while (j >= 0 && v[j] > x) { v[j + 1] = v[j]; j--; } v[j + 1] = x; }
+  return v[n / 2];
+}
+
+// lights on/off, sun, a lamp on one side: take away the median of every column, then of every row
+void removeLight(int* d) {
+  int t[(W / BLOCK) > (H / BLOCK) ? (W / BLOCK) : (H / BLOCK)];
+  for (int x = 0; x < BWN; x++) {
+    for (int y = 0; y < BHN; y++) t[y] = d[y * BWN + x];
+    int m = medianOf(t, BHN);
+    for (int y = 0; y < BHN; y++) d[y * BWN + x] -= m;
+  }
+  for (int y = 0; y < BHN; y++) {
+    for (int x = 0; x < BWN; x++) t[x] = d[y * BWN + x];
+    int m = medianOf(t, BWN);
+    for (int x = 0; x < BWN; x++) d[y * BWN + x] -= m;
+  }
+}
+
+// up to MAX_ITEMS groups of changed blocks, largest first -> boxes in pixels out[k] = {x, y, w, h}; returns how many
+int changedBoxes(const uint8_t* refF, const uint8_t* cur, int out[][4]) {
+  static int a[NB], b[NB], d[NB], stack[NB], grp[NB];
+  static uint8_t hit[NB], seen[NB];
+  static int gx0[NB], gy0[NB], gx1[NB], gy1[NB], gn[NB];
+  blockMeans(refF, a); blockMeans(cur, b);
+  for (int i = 0; i < NB; i++) d[i] = b[i] - a[i];
+  removeLight(d);
+  for (int i = 0; i < NB; i++) { hit[i] = abs(d[i]) > THRESH; seen[i] = 0; }
+  int ng = 0;
+  for (int s = 0; s < NB; s++) {                // row by row, like board_logic.py
     if (!hit[s] || seen[s]) continue;
     int sp = 0, g = 0; stack[sp++] = s; seen[s] = 1;
     while (sp) {
-      int c = stack[--sp]; grp[g++] = c; int x = c % bw, y = c / bw;
-      int nb[4] = {x + 1 < bw ? c + 1 : -1, x > 0 ? c - 1 : -1, y + 1 < bh ? c + bw : -1, y > 0 ? c - bw : -1};
+      int c = stack[--sp]; grp[g++] = c; int x = c % BWN, y = c / BWN;
+      int nb[4] = {x + 1 < BWN ? c + 1 : -1, x > 0 ? c - 1 : -1, y + 1 < BHN ? c + BWN : -1, y > 0 ? c - BWN : -1};
       for (int k = 0; k < 4; k++) if (nb[k] >= 0 && hit[nb[k]] && !seen[nb[k]]) { seen[nb[k]] = 1; stack[sp++] = nb[k]; }
     }
-    if (g > bestN) { bestN = g; memcpy(best, grp, sizeof(int) * g); }
+    if (g < MIN_BLOCKS) continue;
+    int x0 = BWN, x1 = 0, y0 = BHN, y1 = 0;
+    for (int i = 0; i < g; i++) { int x = grp[i] % BWN, y = grp[i] / BWN; if (x < x0) x0 = x; if (x + 1 > x1) x1 = x + 1; if (y < y0) y0 = y; if (y + 1 > y1) y1 = y + 1; }
+    int at = ng;                                // stable insertion, largest first
+    while (at > 0 && gn[at - 1] < g) { gx0[at] = gx0[at - 1]; gy0[at] = gy0[at - 1]; gx1[at] = gx1[at - 1]; gy1[at] = gy1[at - 1]; gn[at] = gn[at - 1]; at--; }
+    gx0[at] = x0; gy0[at] = y0; gx1[at] = x1; gy1[at] = y1; gn[at] = g; ng++;
   }
-  if (bestN < MIN_BLOCKS) return false;
-  int x0 = bw, x1 = 0, y0 = bh, y1 = 0;
-  for (int i = 0; i < bestN; i++) { int x = best[i] % bw, y = best[i] / bw; x0 = min(x0, x); x1 = max(x1, x + 1); y0 = min(y0, y); y1 = max(y1, y + 1); }
-  *bx0 = x0 * BLOCK; *by0 = y0 * BLOCK; *bw_ = (x1 - x0) * BLOCK; *bh_ = (y1 - y0) * BLOCK;
-  return true;
+  if (ng > MAX_ITEMS) ng = MAX_ITEMS;
+  for (int k = 0; k < ng; k++) { out[k][0] = gx0[k] * BLOCK; out[k][1] = gy0[k] * BLOCK; out[k][2] = (gx1[k] - gx0[k]) * BLOCK; out[k][3] = (gy1[k] - gy0[k]) * BLOCK; }
+  return ng;
 }
+// ---- CORE END
 
 void post(const String& path, const String& body) {
   HTTPClient http; http.begin(String(SITE) + path); http.addHeader("Content-Type", "application/json");
@@ -112,7 +136,8 @@ void loop() {
     scanned = true;
     static uint8_t cur[W * H];
     if (grabGray(cur) && !personInFrame(cur)) {                  // a photo with a person is dropped here
-      int x, y, w, h; if (changedBox(cur, &x, &y, &w, &h)) sendFlag(cur, x, y, w, h);
+      int boxes[MAX_ITEMS][4]; int n = changedBoxes(ref, cur, boxes);
+      for (int k = 0; k < n; k++) sendFlag(cur, boxes[k][0], boxes[k][1], boxes[k][2], boxes[k][3]);   // one flag per item
     }                                                            // `cur` is overwritten next time: no photo kept
   }
   delay(10000);

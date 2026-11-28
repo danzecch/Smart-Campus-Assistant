@@ -68,8 +68,11 @@ def changed_boxes(ref, cur, w, h):
     d = _remove_light(d, bw, bh)
     hit = {(i % bw, i // bw) for i, v in enumerate(d) if abs(v) > THRESH}
     groups = []
-    while hit:                                   # connected groups of changed blocks
-        stack, grp = [hit.pop()], []
+    for seed in sorted(hit, key=lambda p: (p[1], p[0])):   # row by row, so the order is the same as the C++ port
+        if seed not in hit:
+            continue
+        hit.remove(seed)
+        stack, grp = [seed], []
         while stack:
             x, y = stack.pop(); grp.append((x, y))
             for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):

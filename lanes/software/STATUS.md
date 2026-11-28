@@ -53,3 +53,8 @@
 - `https://campus.olivotics.com` (phone camera `/phone`, guard `/guard`, kiosk `/`). Named Cloudflare tunnel `campus-kiosk` in the Olivotics Cloudflare account (Zero Trust Free), routes campus.olivotics.com and lost.olivotics.com -> http://localhost:8080 (DNS CNAMEs added by the dashboard). campus is the default because lost.olivotics.com was cached as "not found" by the uni Wi-Fi DNS; it works on mobile data and should work everywhere after the cache expires. To switch, put the host in lanes/software/.tools/public_url and restart.
 - On the Mac: `.tools/tunnel_token` and `.tools/public_url` (git-ignored). Set up with `use_fixed_link.command` (token comes from the clipboard after pressing the copy button on the tunnel page). Delete those two files to go back to random links.
 - The Mac's own DNS may cache "not found" for up to ~30 minutes after the record was created.
+
+## Board code check (2026-11-28 evening)
+- `board/room_node.ino` CORE block (block means, light removal, up to 4 items, largest first) now equals `board_logic.py`. `tests/test_board_cpp.py` compiles that block with g++ and compares the boxes on 160x120 frames: one, two, four items, lights on/off, gradient, real test scenes, 25 random noise frames. A deliberately wrong threshold makes it fail, so the test is real. Same logic proven; the ESP32 toolchain compile in Velxio is a separate check (see VELXIO-STEPS.md).
+- Cost on the board: about 50 KB static RAM for the core plus two 19 KB frames (of 512 KB SRAM); 27 microseconds on a laptop, the ESP32-S3 is roughly 50 times slower, so about 2 ms.
+- Diagrams: `board/diagram/board-connections-static.(svg|png)` and `-animated.svg`, drawn by `board/make_diagram.py`.
