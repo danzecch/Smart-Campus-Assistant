@@ -14,6 +14,13 @@ button{cursor:pointer}button.pri{background:var(--ac);color:#06210f;border-color
 #ov{position:fixed;inset:0;background:#000e;overflow:auto;z-index:9}#ov[hidden]{display:none}#cam{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}#cam[hidden]{display:none}#ov img{display:block;width:100vw;margin:auto;position:relative;top:50%;transform:translateY(-50%);cursor:zoom-in}#ov.z img{width:300vw;top:0;transform:none;cursor:zoom-out}
 #new{background:var(--wa);color:#2b1700;font-weight:700;border-radius:12px;padding:12px;margin:8px 0}#new[hidden]{display:none}
 label{display:block;font-size:13px;color:var(--mu);margin-top:6px}.card img.main{cursor:zoom-in}
+#tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 10px;gap:8px}
+#tabs button{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-weight:800;font-size:15px;border:2px solid var(--c);color:var(--c);background:transparent;border-radius:14px}
+#tabs button[data-t=alerts]{--c:#ffb454}#tabs button[data-t=stored]{--c:#5ab0ff}#tabs button[data-t=history]{--c:#3ddc97}
+#tabs button.on{background:var(--c);color:#0b1117}
+.bd{min-width:26px;padding:1px 8px;border-radius:999px;background:var(--c);color:#0b1117;font-size:14px}#tabs button.on .bd{background:#0b1117;color:var(--c)}
+button.red{border:2px solid #ff6b6b;color:#ff6b6b;background:transparent;font-weight:800}
+button.pri{font-weight:800}
 .old{color:var(--wa);font-weight:700}.hform{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
 .mu{color:var(--mu);font-size:14px}.row{display:flex;gap:8px}.row>*{flex:1}
 </style></head><body><main>
@@ -22,7 +29,7 @@ label{display:block;font-size:13px;color:var(--mu);margin-top:6px}.card img.main
 <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
 <button class="pri" id="go">Log in</button></div>
 <datalist id="colors"></datalist>
-<div id="app" hidden><div class="row" id="tabs"><button data-t="alerts" class="pri">Alerts</button><button data-t="stored">Lost items</button><button data-t="history">Handed over</button></div>
+<div id="app" hidden><div class="row" id="tabs"><button data-t="alerts" class="on"><span>Alerts</span><span class="bd" id="cA">0</span></button><button data-t="stored"><span>Lost items</span><span class="bd" id="cS">0</span></button><button data-t="history"><span>Handed over</span><span class="bd" id="cH">0</span></button></div>
 <div id="new" hidden></div>
 <div id="pAlerts"><div class="mu" id="stat"></div><div id="list"></div></div>
 <div id="pItems" hidden><input id="q" placeholder="Search: bag, black, Nike, K1.07..."><div class="mu" id="istat"></div><div id="ilist"></div></div>
@@ -84,7 +91,7 @@ function build(it){
   <div class="row"><button type="button" class="b-cam">Take photo</button><button type="button" class="b-pick">From photos</button></div>
   <input class="f-files" type="file" accept="image/*" multiple hidden>
   <div class="thumbs"></div>
-  <div class="row"><button class="pri">Publish</button><button>False alarm</button></div>`;
+  <div class="row"><button class="pri">Publish</button><button class="red">False alarm</button></div>`;
   const q=c=>d.querySelector(c);
   q(".main").onclick=()=>zoom(q(".main").src);if(q(".ovw"))q(".ovw").onclick=()=>zoom(q(".ovw").src);
   const shots=[];
@@ -109,7 +116,8 @@ async function load(){
   const r=await api("/api/guard/alerts");
   if(r.s===401){token="";show(false);return}
   show(true);const a=r.j.alerts,ids=new Set(a.map(i=>i.object_id));
-  $("stat").textContent=a.length?a.length+" waiting":"Nothing waiting.";
+  $("stat").textContent=a.length?a.length+" waiting":"Nothing waiting.";$("cA").textContent=a.length;
+  for(const [v,id] of [["stored","cS"],["history","cH"]])api("/api/guard/items?view="+v).then(x=>{if(x.s===200)$(id).textContent=x.j.items.length});
   const fresh=known===null?[]:a.filter(i=>!known.has(i.object_id));
   known=ids;
   if(fresh.length){beep();$("new").hidden=false;$("new").textContent="NEW ALERT: "+fresh.map(i=>i.room_id).join(", ")+". Check the red box.";setTimeout(()=>{$("new").hidden=true},15000)}
@@ -145,7 +153,7 @@ function renderItems(){
     if(d.querySelector(".ovw"))d.querySelector(".ovw").onclick=()=>zoom(d.querySelector(".ovw").src);
     const act=d.querySelector(".act");
     if(tab==="stored"){
-      act.innerHTML=`<div class="row"><button class="pri bh">Handed over</button><button class="br">Remove</button></div>`;
+      act.innerHTML=`<div class="row"><button class="pri bh">Handed over</button><button class="red br">Remove</button></div>`;
       act.querySelector(".bh").onclick=()=>handForm(d,it);
       act.querySelector(".br").onclick=()=>remForm(d,it);
     }else if(it.id_photo){
@@ -179,13 +187,13 @@ function handForm(card,it){
 function remForm(card,it){
   const act=card.querySelector(".act");
   act.innerHTML=`<div class="hform"><label>Reason</label><select class="r-why"><option>too old, nobody came</option><option>handed to the office</option><option>thrown away</option><option>other</option></select>
-  <div class="row"><button class="pri rs">Remove from list</button><button class="rx">Cancel</button></div></div>`;
+  <div class="row"><button class="red rs">Remove from list</button><button class="rx">Cancel</button></div></div>`;
   act.querySelector(".rx").onclick=()=>loadItems(true);
   act.querySelector(".rs").onclick=async()=>{const r=await api("/api/guard/remove",{object_id:it.object_id,reason:act.querySelector(".r-why").value});
     $("err").textContent=r.s===200?"":"Could not remove: "+(r.j.error||r.s);loadItems(true)};
 }
 function setTab(t){tab=t;
-  for(const b of document.querySelectorAll("#tabs button"))b.classList.toggle("pri",b.dataset.t===t);
+  for(const b of document.querySelectorAll("#tabs button"))b.classList.toggle("on",b.dataset.t===t);
   $("pAlerts").hidden=t!=="alerts";$("pItems").hidden=t==="alerts";loadItems(true)}
 for(const b of document.querySelectorAll("#tabs button"))b.onclick=()=>setTab(b.dataset.t);
 $("q").oninput=renderItems;
