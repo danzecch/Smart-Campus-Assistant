@@ -35,8 +35,8 @@
 
 <div class="panel" id="ctl">
   <h1>Wi-Fi sensing simulator</h1>
-  <p>A device next to the door sends Wi-Fi waves into the room. Add people and watch the waves change.</p>
-  <div class="row"><button id="add">+ Add person</button><button id="remove">− Remove person</button><button id="clear">Clear room</button></div>
+  <p>A device next to the door sends Wi-Fi waves into the room. Spawn a person and watch the rays change.</p>
+  <div class="row"><button id="add">Spawn person</button><button id="remove">Remove person</button><button id="clear" hidden>Clear room</button></div>
   <div class="row"><label><input type="checkbox" id="move"> people move</label>
     <label><input type="checkbox" id="spin"> auto-rotate</label><label><input type="checkbox" id="rays"> show rays</label></div>
   <div class="row" style="color:#8fb0c4;font-size:12.5px">Drag to turn the room · scroll to zoom</div>
@@ -141,13 +141,7 @@ function box(x, y, z, w, h, d, top, side) {
   poly(c.map(p => proj(p[0], y + h, p[1])), top, "rgba(0,0,0,.35)", 1);
 }
 
-function addPerson() {
-  for (let k = 0; k < 60; k++) {
-    const x = 0.9 + Math.random() * (W - 1.8), z = 1.4 + Math.random() * (D - 2.2);
-    if (Math.hypot(x - DEVX, z - DEVZ) < 1.6 || people.some(p => Math.hypot(p.x - x, p.z - z) < 1.0)) continue;
-    people.push({ x, z, r: 0.4, tx: x, tz: z, hue: 28 + Math.random() * 40 }); return;
-  }
-}
+function addPerson() { if (!people.length) people.push({ x: 6.3, z: 4.2, r: 0.4, tx: 6.3, tz: 4.2, hue: 35 }); }   // one person, always the same spot
 const $ = id => document.getElementById(id);
 const EMBED = /[?&]embed=1/.test(location.search); if (EMBED) document.body.classList.add("embed");
 const PAL = EMBED ? { bg0: "#0e1114", bg1: "#0e1114", floor: "#161a1e", floorLine: "#3a4147", wall: "170,175,180", door: "rgba(120,124,128,.8)", doorLine: "#9aa0a6", dev: ["#4a5057", "#3a3f45"], led: "238,240,243", wave: "238,240,243", echo: "255,86,76", torso: "#e8e8e8", legs: "#6b7178", head: () => "#f2f2f2", desk: ["#4a4f55", "#3a3e43"], gridc: "255,255,255" }
