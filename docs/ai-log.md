@@ -107,3 +107,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-29 asked: test run. Ball (large, close) was not found: detector sees it at 0.65x (0.92) but not at 1.0x. AI added detect_wide (also scans a zoomed-out copy) + real-photo test. Human checked: live test with webcam next.
 - 2026-11-29 asked: trim admin page (no German switch, no test-email box, no small explainer texts, short scenario button names). AI edited campus_app/static/admin.html, common.js, app.py labels (Nebi files, on request) + test_admin_page.py. Human checked: look at /admin.
 - 2026-11-29 asked: replace scenario buttons with room sketches. AI drew two inline SVG buttons (room with a person, empty room) in admin.html + test. Human checked: look at /admin.
+- 2026-11-29 asked: make the room sketches prettier. AI redrew both SVGs (desk, laptop, chairs, door, person on a chair) in admin.html. Human checked: look at /admin.
