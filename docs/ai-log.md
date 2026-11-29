@@ -102,3 +102,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: read it once and fix anything that does not match what you will say.
 - 2026-11-29 asked: make GitHub presentable for the jury, README, remove clutter. AI: scanned the whole history for secrets (none found), wrote a top-level README.md (flow, real vs simulated, repo map, run steps, tests, limits). README is outside the lane folder: written on Daniele's request.
   Human check: repo is still private and main still has the old template; deletions and visibility need his OK.
+- 2026-11-29 asked: clean up repo and make it public. AI removed check_sim.py and check_kiosk.py, fixed test_bridge for chunked photos, deleted merged branch claude/eloquent-euler-pvdpud, kept seed.py (test_kiosk needs it) and import/campus (unique history). Human checked: merged PR #1.
