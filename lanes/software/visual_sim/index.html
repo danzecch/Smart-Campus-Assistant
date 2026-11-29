@@ -201,15 +201,17 @@ function drawDoorAndDevice(t) {
   g.addColorStop(0, `rgba(${PAL.led},${0.25 + 0.2 * pulse})`); g.addColorStop(1, `rgba(${PAL.led},0)`);
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a1.x, a1.y, 0.9 * a1.s, 0, 7); ctx.fill();
 }
-const SHOW = 15, SHOW_LEN = 24, SHOW_B = 3;
+const SHOW = 7, SHOW_LEN = 20, SHOW_B = 2;
 function drawWaves(t) {
-  const C = 2.2, S = 6, L = 1.4, lw = Math.max(2, 0.07 * proj(DEVX, 0, DEVZ).s);
+  const C = 1.8, S = 9, L = 1.3, lw = Math.max(2, 0.07 * proj(DEVX, 0, DEVZ).s);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  for (let i = 0; i < SHOW; i++) {
-    const a = Math.PI * (0.06 + 0.88 * i / (SHOW - 1)), segs = traceRay(DEVX, DEVZ, Math.cos(a), Math.sin(a), W, D, people, SHOW_LEN, SHOW_B);
+  const angles = []; for (let i = 0; i < SHOW; i++) angles.push(Math.PI * (0.1 + 0.8 * i / (SHOW - 1)));
+  for (const p of people) for (const e of [-0.05, 0.05]) angles.push(Math.atan2(p.z - DEVZ, p.x - DEVX) + e);   // a few rays aimed at each person
+  for (const a of angles) {
+    const segs = traceRay(DEVX, DEVZ, Math.cos(a), Math.sin(a), W, D, people, SHOW_LEN, SHOW_B);
     // faint path of the ray
     ctx.lineWidth = 1;
-    for (const g of segs) { const p0 = proj(g.x0, 0.03, g.z0), p1 = proj(g.x1, 0.03, g.z1); ctx.strokeStyle = g.touched ? `rgba(${PAL.echo},.28)` : `rgba(${PAL.wave},.10)`; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); }
+    for (const g of segs) { const p0 = proj(g.x0, 0.03, g.z0), p1 = proj(g.x1, 0.03, g.z1); ctx.strokeStyle = g.touched ? `rgba(${PAL.echo},.28)` : `rgba(${PAL.wave},.05)`; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); }
     // moving pulses along the ray
     const total = segs[segs.length - 1].s1;
     for (let s0 = (t * C) % S; s0 < total; s0 += S) {
