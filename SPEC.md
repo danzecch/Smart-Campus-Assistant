@@ -1,4 +1,8 @@
-# SPEC (single source of truth)
+# SPEC (early plan)
+
+> **Note:** this is the plan written at the start of the hackathon. Some parts changed: the final solution uses
+> Wi-Fi CSI only (recorded CSI replayed to a simulated XIAO ESP32-S3 in Velxio), no radar and no Infineon Live Lab board.
+> The final solution is described in [README.md](README.md).
 
 Project: "Alive or Left Behind" (working title). Infineon challenge: Smart Campus Room Assistant on the PSOC Edge E84 via the Infineon Live Lab.
 

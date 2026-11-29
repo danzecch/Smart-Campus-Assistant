@@ -357,6 +357,22 @@ def test_real_detector_finds_the_ball_on_the_chair_with_the_bigger_model(tmp_pat
         srv.shutdown()
 
 
+def test_real_detector_finds_the_ball_on_the_chair_with_the_bigger_model_large_close(tmp_path, monkeypatch, campus):
+    """Real YOLOv8s, no fake: a real webcam photo (basketball on an office chair, no person). YOLOv8n finds nothing in it."""
+    import numpy as np
+    monkeypatch.setenv("KIOSK_GUARD_PIN", "2468"); monkeypatch.setenv("CAMPUS_URL", campus[0]); monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    srv = K.make_server(str(tmp_path), port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "testdata", "live", "ball_large_close.jpg")
+        ok, buf = cv2.imencode(".jpg", cv2.imread(p))
+        st, r = call(base, "/api/auto_scan", {"room": "K1.07", "image": "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode(), "source": "webcam_sim"})
+        assert r["status"] == "flagged" and r["items"][0]["detector"] == "sports_ball" and r["items"][0]["confidence"] >= 0.9
+    finally:
+        srv.shutdown()
+
+
 def test_room_states_has_a_boot_id_so_a_bridge_notices_a_restart(kiosk):
     a = call(kiosk, "/api/room_states")[1]
     assert a["boot"] and a["boot"] == call(kiosk, "/api/room_states")[1]["boot"]
@@ -387,3 +403,19 @@ def test_weak_bag_guess_is_ignored_but_a_sure_one_counts(tmp_path, monkeypatch, 
         assert scan(base2)[1]["items"][0]["label"] == "bag"
     finally:
         srv.shutdown(); srv2.shutdown()
+
+
+def test_reset_demo_clears_items_crops_and_scan_log_but_only_from_this_machine(tmp_path, monkeypatch, campus):
+    srv, base = make(tmp_path, monkeypatch, campus[0], LAPTOP)
+    try:
+        assert scan(base)[1]["status"] == "flagged"
+        assert os.listdir(tmp_path / "crops") and (tmp_path / "items.jsonl").read_text().strip()
+        os.makedirs(tmp_path / "test_photos", exist_ok=True); (tmp_path / "test_photos" / "x.jpg").write_bytes(b"x")
+        st, r = call(base, "/api/reset_demo", {"confirm": True})
+        assert st == 200 and r["ok"]
+        assert os.listdir(tmp_path / "crops") == [] and os.listdir(tmp_path / "test_photos") == []
+        assert (tmp_path / "items.jsonl").read_text().strip() == ""
+        assert call(base, "/api/scan_status")[1]["scans"] == []
+        assert call(base, "/api/reset_demo", {})[0] == 400      # needs confirm
+    finally:
+        srv.shutdown()

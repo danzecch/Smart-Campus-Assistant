@@ -16,7 +16,7 @@ async function api(url, opts = {}) {
 }
 
 // ---------------------------------------------------------------- language (EN / DE)
-let LANG = "en"; try { LANG = localStorage.getItem("lang") || "en"; } catch (e) {}
+let LANG = "en";   // English only (the German switch was removed)
 const DE = {
   "All rooms": "Alle Räume", "Floor map": "Raumplan", "Lost & found": "Fundsachen", "Admin": "Admin",
   "Free now": "Jetzt frei", "Booked": "Gebucht", "Booked – occupied": "Gebucht – belegt",
@@ -63,8 +63,7 @@ function header(active) {
   document.body.insertAdjacentHTML("afterbegin", `<header class="top"><div class="bar">
     <div class="logo"><span class="mark">▦</span> Smart Campus · Room booking</div>
     <div class="clock-top" id="topClock"></div>
-    <div class="tools"><button class="tbtn" id="zoomBtn" title="Bigger text for presentations">A+</button>
-      <button class="tbtn" id="langBtn" title="Deutsch / English">${LANG === "de" ? "EN" : "DE"}</button></div>
+    <div class="tools"><button class="tbtn" id="zoomBtn" title="Bigger text for presentations">A+</button></div>
     <nav>${links.map(([h, x]) => `<a href="${h}" class="${h === active ? "on" : ""}">${t(x)}</a>`).join("")}</nav>
   </div></header>`);
   const tick = () => { const n = new Date();
@@ -74,7 +73,6 @@ function header(active) {
   $("#zoomBtn").textContent = ZOOM > 1 ? `A+ ${Math.round(ZOOM * 100)}%` : "A+";
   $("#zoomBtn").onclick = () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; try { localStorage.setItem("zoom", ZOOM); } catch (e) {}
     applyZoom(); $("#zoomBtn").textContent = ZOOM > 1 ? `A+ ${Math.round(ZOOM * 100)}%` : "A+"; };
-  $("#langBtn").onclick = () => { try { localStorage.setItem("lang", LANG === "de" ? "en" : "de"); } catch (e) {} location.reload(); };
   applyZoom(); applyI18n();
 }
 

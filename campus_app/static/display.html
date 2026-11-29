@@ -44,7 +44,7 @@
   <aside class="right">
     <div class="clock" id="clock"></div>
     <div class="muted" id="date"></div>
-    <h3 style="margin-top:8px" data-i18n>Today in this room</h3>
+    <h3 style="margin-top:8px">Latest changes</h3>
     <div class="list" id="list"></div>
     <div class="qrbox"><img id="qr" alt="QR code to book this room"><div class="h" data-i18n>Scan to book this room</div>
       <div class="muted small"><span data-i18n>or go to</span> <span id="url"></span></div></div>
@@ -106,7 +106,9 @@ async function load() {
   }
   const bks = await api(`/api/bookings?date=${isoDate(new Date())}&room=${roomId}`);
   const now = isoMin(new Date());
-  const rows = bks.filter(b => b.end > now || b.status === "released");
+  const rows = bks.filter(b => b.end > now || b.status === "released")
+    .sort((a, b) => b.id - a.id).slice(0, 3)                     // only the 3 newest changes, so the page never grows
+    .sort((a, b) => a.start.localeCompare(b.start));
   $("#list").innerHTML = rows.length ? rows.map(b => `<div class="it" style="${b.status === "released" ? "opacity:.5;text-decoration:line-through" : ""}">
       <span class="t">${hm(b.start)}–${hm(b.end)}</span><span>${esc(b.title)}${b.status === "released" ? ` (👻 ${t("released")} ${hm(b.released_at)})` : ""}</span></div>`).join("")
     : `<div class="muted">${t("No more bookings today.")}</div>`;

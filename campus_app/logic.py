@@ -252,7 +252,23 @@ def add_lost_item(room_id, image, label=None, confidence=None, notify=True):
     if notify and b:
         mailer.send(b["email"], f"Did you leave something in {rm['name']}?",
                     f"Hi {b['name']},\n\nafter your booking '{b['title']}' ({fmt_range(b)}) the room camera noticed "
-                    f"an item left behind in {rm['name']}: {label}.\nThe photo is attached.\n\n"
+                    f"something left behind in {rm['name']}.\nThe photo is attached, please check if it is yours.\n\n"
                     f"If it's yours, mark it here and pick it up: {base_url()}/lost#item-{iid}\n\n"
                     f"Smart Campus Room Assistant", kind="lost", attachment=image)
     return iid
+
+
+def reset_demo(uploads_dir):
+    """Fresh start for the demo: no bookings, lost items, emails, events or uploaded pictures, then the pre-booked calendar again."""
+    removed = 0
+    for fn in os.listdir(uploads_dir) if os.path.isdir(uploads_dir) else []:
+        fp = os.path.join(uploads_dir, fn)
+        if os.path.isfile(fp):
+            os.remove(fp); removed += 1
+    for table in ("lost_items", "emails", "events", "bookings"):
+        db.x(f"DELETE FROM {table}")
+    db.x("UPDATE room_state SET empty_stages=0, stage_windows=0, stage_psum=0, tracked_booking=NULL, hold_until=NULL")
+    kiosk_link.reset()
+    db.seed()
+    db.log_event(None, "scenario", "Demo reset: fresh calendar")
+    return {"ok": True, "uploads_removed": removed}

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wi-Fi sensing simulator · Alive or Left Behind</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1620; color: #e8f1f6; font: 15px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+  body.embed canvas#cv { cursor: default; }
+  canvas#cv { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas#cv.drag { cursor: grabbing; }
+  .panel { position: fixed; background: rgba(14, 28, 40, .82); border: 1px solid #25425a; border-radius: 14px; padding: 14px 16px; backdrop-filter: blur(6px); }
+  #ctl { top: 16px; left: 16px; max-width: 330px; }
+  #ctl h1 { font-size: 17px; margin: 0 0 2px; }
+  #ctl p { margin: 0 0 10px; color: #8fb0c4; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  button { background: #1d3a52; color: #e8f1f6; border: 1px solid #2f5878; border-radius: 10px; padding: 9px 14px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button small { display: block; font-size: 11.5px; font-weight: 500; color: #9fb7c6; margin-top: 2px; }
+  button:hover { background: #28506f; }
+  button#add { background: #2b7a4b; border-color: #3da066; } button#add:hover { background: #34905a; }
+  label { font-size: 13px; color: #b8d0de; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  #meter { right: 16px; bottom: 16px; width: 330px; }
+  #verdict { font-size: 22px; font-weight: 800; letter-spacing: .5px; }
+  #verdict.empty { color: #4fd18b; } #verdict.person { color: #ffd166; }
+  #chart { width: 100%; height: 90px; display: block; margin-top: 8px; background: #0b1620; border-radius: 8px; }
+  .legend { display: flex; gap: 14px; margin-top: 8px; font-size: 12.5px; color: #b8d0de; }
+  .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  #note { left: 16px; bottom: 16px; max-width: 420px; font-size: 12.5px; color: #8fb0c4; }
+  #note b { color: #e8f1f6; }
+  body.embed button#add { background: #2f3338; border-color: #454b51; } body.embed button { background: #23272b; border-color: #3a4147; } body.embed #ctl, body.embed .panel { background: rgba(20,23,26,.85); border-color: #2c3136; }
+  body.embed #note, body.embed #ctl p, body.embed #ctl h1, body.embed #ctl div:nth-of-type(2), body.embed #ctl div:nth-of-type(3), body.embed #meter, body.embed #chart, body.embed .legend, body.embed #count { display: none; }
+  body.embed #ctl { top: 8px; left: 8px; padding: 10px 12px; } body.embed #meter { right: 8px; bottom: 8px; width: 250px; padding: 10px 12px; }
+  body.embed #verdict { font-size: 18px; } body.embed #chart { height: 60px; }
+</style>
+</head><body>
+<canvas id="cv"></canvas>
+
+<div class="panel" id="ctl">
+  <h1>Wi-Fi sensing simulator</h1>
+  <p>A device next to the door sends Wi-Fi waves into the room. Spawn a person and watch the rays change.</p>
+  <div class="row"><button id="add">Spawn person<small>CSI replay: 1 person</small></button><button id="remove">Remove person<small>CSI replay: no person</small></button><button id="clear" hidden>Clear room</button></div>
+  <div class="row"><label><input type="checkbox" id="move"> people move</label>
+    <label><input type="checkbox" id="spin"> auto-rotate</label><label><input type="checkbox" id="rays"> show rays</label></div>
+  <div class="row" style="color:#8fb0c4;font-size:12.5px">Drag to turn the room · scroll to zoom</div>
+</div>
+
+<div class="panel" id="meter">
+  <div style="color:#8fb0c4;font-size:12.5px">What the board sees</div>
+  <div id="verdict" class="empty">EMPTY ROOM</div>
+  <div style="font-size:13px;color:#b8d0de" id="count">0 people · signal pattern steady</div>
+  <canvas id="chart" width="600" height="180"></canvas>
+  <div class="legend"><span><i style="background:#4fc3f7"></i>ray from the device</span><span><i style="background:#ff564c"></i>ray that hit a person</span></div>
+</div>
+
+<div class="panel" id="note"><b>Illustration, not real data.</b> Rays leave the device and bounce around the room. When a ray hits a person it turns red and bounces back. Real Wi-Fi CSI measures how the signal changes; our board decides "empty" when the change stays small for 10 windows in a row.</div>
+
+<script>
+//<core>
+// Rays on the floor plane (x = width, z = depth). Walls reflect, people (circles) reflect and mark the ray as "touched".
+function traceRay(ox, oz, dx, dz, W, D, people, maxLen, maxBounce) {
+  const segs = []; let x = ox, z = oz, total = 0, touched = false, bounces = 0;
+  const n = Math.hypot(dx, dz); dx /= n; dz /= n;
+  for (let k = 0; k <= maxBounce; k++) {
+    let tw = Infinity, axis = null;
+    if (dx > 1e-9) { const t = (W - x) / dx; if (t < tw) { tw = t; axis = "x"; } }
+    if (dx < -1e-9) { const t = (0 - x) / dx; if (t < tw) { tw = t; axis = "x"; } }
+    if (dz > 1e-9) { const t = (D - z) / dz; if (t < tw) { tw = t; axis = "z"; } }
+    if (dz < -1e-9) { const t = (0 - z) / dz; if (t < tw) { tw = t; axis = "z"; } }
+    let tp = Infinity, hitP = null;
+    for (const p of people) {
+      const b = (x - p.x) * dx + (z - p.z) * dz;
+      const cc = (x - p.x) ** 2 + (z - p.z) ** 2 - p.r * p.r;
+      const disc = b * b - cc;
+      if (disc >= 0) { const t = -b - Math.sqrt(disc); if (t > 1e-6 && t < tp) { tp = t; hitP = p; } }
+    }
+    let t = Math.min(tw, tp), kind = tp < tw ? "person" : "wall";
+    const remain = maxLen - total;
+    if (t >= remain) { t = remain; kind = "end"; }
+    const x1 = x + dx * t, z1 = z + dz * t;
+    segs.push({ x0: x, z0: z, x1, z1, s0: total, s1: total + t, touched, bounces, kind });
+    total += t;
+    if (kind === "end") break;
+    if (kind === "wall") {
+      if (axis === "x") dx = -dx; else dz = -dz;
+      bounces++;
+      x = Math.min(W - 1e-6, Math.max(1e-6, x1)); z = Math.min(D - 1e-6, Math.max(1e-6, z1));
+    } else {
+      const nx = (x1 - hitP.x) / hitP.r, nz = (z1 - hitP.z) / hitP.r, dn = dx * nx + dz * nz;
+      dx -= 2 * dn * nx; dz -= 2 * dn * nz; touched = true; bounces++;
+      x = x1 + dx * 1e-4; z = z1 + dz * 1e-4;
+    }
+  }
+  return segs;
+}
+function pointAt(segs, s) {
+  for (const g of segs) if (s >= g.s0 && s < g.s1) { const u = (s - g.s0) / (g.s1 - g.s0 || 1); return { x: g.x0 + (g.x1 - g.x0) * u, z: g.z0 + (g.z1 - g.z0) * u, bounces: g.bounces, touched: g.touched }; }
+  return null;
+}
+const NRAYS = 170, MAXLEN = 26, MAXB = 7;
+function fan(W, D, people, devx, devz) {
+  const out = [];
+  for (let i = 0; i < NRAYS; i++) { const a = Math.PI * (0.03 + 0.94 * i / (NRAYS - 1)); out.push(traceRay(devx, devz, Math.cos(a), Math.sin(a), W, D, people, MAXLEN, MAXB)); }
+  return out;
+}
+// share of rays that were bent by a person: 0 in an empty room (what the board measures as "change in the signal")
+function disturbance(people, W, D, devx, devz) {
+  const rays = fan(W, D, people, devx, devz);
+  return rays.filter(r => r.some(g => g.touched)).length / rays.length;
+}
+//</core>
+
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const W = 10, D = 8, DEVX = 2.9, DEVZ = 0.3, DOOR = [1.0, 2.2];
+const cam = { yaw: 0.55, pitch: 0.78, dist: 19 };
+const people = [];
+let vw = 0, vh = 0, F = 1000;
+
+function resize() {
+  const r = window.devicePixelRatio || 1; vw = innerWidth; vh = innerHeight;
+  cv.width = vw * r; cv.height = vh * r; ctx.setTransform(r, 0, 0, r, 0, 0); F = 1150 * (vh / 800);
+}
+addEventListener("resize", resize); resize();
+
+function proj(x, y, z) {
+  const X = x - W / 2, Z = z - D / 2, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const x1 = X * cy + Z * sy, z1 = -X * sy + Z * cy;
+  const y2 = y * cp + z1 * sp, zc = cam.dist + (z1 * cp - y * sp), s = F / zc;
+  return { x: vw * 0.5 + x1 * s + 120 * (vw > 900 ? 0 : 0), y: vh * 0.56 - y2 * s, s, d: zc };
+}
+function poly(pts, fill, stroke, lw) {
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+}
+function box(x, y, z, w, h, d, top, side) {
+  const c = [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
+  const faces = [];
+  for (let i = 0; i < 4; i++) {
+    const a = c[i], b = c[(i + 1) % 4];
+    const pts = [proj(a[0], y, a[1]), proj(b[0], y, b[1]), proj(b[0], y + h, b[1]), proj(a[0], y + h, a[1])];
+    faces.push({ pts, d: (pts[0].d + pts[2].d) / 2 });
+  }
+  faces.sort((p, q) => q.d - p.d).forEach(f => poly(f.pts, side, "rgba(0,0,0,.35)", 1));
+  poly(c.map(p => proj(p[0], y + h, p[1])), top, "rgba(0,0,0,.35)", 1);
+}
+
+function addPerson() { if (people.length) return; for (const [x, z, hue] of [[6.3, 4.4, 35], [4.0, 3.0, 20], [7.9, 3.0, 50]]) people.push({ x, z, r: 0.4, tx: x, tz: z, hue }); }   // three people, always the same spots
+const $ = id => document.getElementById(id);
+const EMBED = /[?&]embed=1/.test(location.search); if (EMBED) document.body.classList.add("embed");
+const PAL = EMBED ? { bg0: "#0e1114", bg1: "#0e1114", floor: "#161a1e", floorLine: "#3a4147", wall: "170,175,180", door: "rgba(120,124,128,.8)", doorLine: "#9aa0a6", dev: ["#4a5057", "#3a3f45"], led: "238,240,243", wave: "238,240,243", echo: "255,86,76", torso: "#e8e8e8", legs: "#6b7178", head: () => "#f2f2f2", desk: ["#4a4f55", "#3a3e43"], gridc: "255,255,255" }
+  : { bg0: "#0b1620", bg1: "#122636", floor: "#10222f", floorLine: "#2a4d66", wall: "130,180,210", door: "rgba(150,110,70,.85)", doorLine: "#d9b27c", dev: ["#355a75", "#2a475d"], led: "79,195,247", wave: "79,195,247", echo: "255,86,76", torso: "#ffd166", legs: "#3d6a8c", head: h => `hsl(${h} 70% 78%)`, desk: ["#6b5a45", "#54463a"], gridc: "120,170,200" };
+function notify() { try { if (parent !== window) parent.postMessage({ sim: "people", n: people.length }, "*"); } catch (e) {} }
+$("add").onclick = () => { addPerson(); notify(); };
+$("remove").onclick = () => { people.pop(); notify(); };
+$("clear").onclick = () => { people.length = 0; notify(); };
+addEventListener("message", e => { const d = e.data; if (!d || d.sim !== "set") return; if (d.n > 0 && !people.length) addPerson(); if (d.n === 0 && people.length) people.length = 0; });
+
+let drag = null;
+cv.addEventListener("pointerdown", e => { if (EMBED) return; drag = { x: e.clientX, y: e.clientY }; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => { if (!drag) return; cam.yaw += (e.clientX - drag.x) * 0.006; cam.pitch = Math.min(1.3, Math.max(0.25, cam.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); });
+cv.addEventListener("wheel", e => { if (EMBED) return; e.preventDefault(); cam.dist = Math.min(34, Math.max(9, cam.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+
+function movePeople(dt) {
+  if (!$("move").checked) return;
+  for (const p of people) {
+    if (Math.hypot(p.tx - p.x, p.tz - p.z) < 0.15) { p.tx = 0.9 + Math.random() * (W - 1.8); p.tz = 1.4 + Math.random() * (D - 2.2); }
+    const d = Math.hypot(p.tx - p.x, p.tz - p.z) || 1;
+    p.x += (p.tx - p.x) / d * 0.55 * dt; p.z += (p.tz - p.z) / d * 0.55 * dt;
+  }
+}
+
+function drawRoom() {
+  // floor
+  poly([proj(0, 0, 0), proj(W, 0, 0), proj(W, 0, D), proj(0, 0, D)], PAL.floor, PAL.floorLine, 2);
+  ctx.strokeStyle = `rgba(${PAL.gridc},.10)`; ctx.lineWidth = 1;
+  for (let i = 1; i < W; i++) { const a = proj(i, 0, 0), b = proj(i, 0, D); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  for (let j = 1; j < D; j++) { const a = proj(0, 0, j), b = proj(W, 0, j); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+}
+function drawWalls() {
+  const H = 2.8, walls = [[[0, 0], [W, 0]], [[W, 0], [W, D]], [[W, D], [0, D]], [[0, D], [0, 0]]];
+  const items = walls.map(w => { const pts = [proj(w[0][0], 0, w[0][1]), proj(w[1][0], 0, w[1][1]), proj(w[1][0], H, w[1][1]), proj(w[0][0], H, w[0][1])]; return { pts, d: (pts[0].d + pts[1].d) / 2 }; });
+  const far = Math.max(...items.map(i => i.d)), near = Math.min(...items.map(i => i.d));
+  items.sort((a, b) => b.d - a.d).forEach(w => { const k = (far - w.d) / (far - near + 1e-6); poly(w.pts, EMBED ? `rgba(255,255,255,${0.05 - 0.03 * k})` : `rgba(60,100,130,${0.30 - 0.22 * k})`, `rgba(${PAL.wall},${0.55 - 0.3 * k})`, 1.5); });
+}
+function drawDoorAndDevice(t) {
+  // door in the front wall (z = 0)
+  poly([proj(DOOR[0], 0, 0.02), proj(DOOR[1], 0, 0.02), proj(DOOR[1], 2.1, 0.02), proj(DOOR[0], 2.1, 0.02)], PAL.door, PAL.doorLine, 2);
+  const k = proj(DOOR[1] - 0.18, 1.0, 0.02); ctx.fillStyle = "#e9d9b8"; ctx.beginPath(); ctx.arc(k.x, k.y, Math.max(2, 0.05 * k.s), 0, 7); ctx.fill();
+  // device next to the door
+  box(DEVX - 0.2, 1.35, 0.03, 0.4, 0.26, 0.14, PAL.dev[0], PAL.dev[1]);
+  const a0 = proj(DEVX, 1.61, 0.1), a1 = proj(DEVX, 2.05, 0.1);
+  ctx.strokeStyle = "#cfe3ee"; ctx.lineWidth = Math.max(2, 0.03 * a0.s); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke();
+  const led = proj(DEVX - 0.12, 1.48, 0.18), pulse = 0.55 + 0.45 * Math.sin(t * 5);
+  ctx.fillStyle = `rgba(${PAL.led},${pulse})`; ctx.beginPath(); ctx.arc(led.x, led.y, Math.max(2, 0.04 * led.s), 0, 7); ctx.fill();
+  // glow at the antenna tip
+  const g = ctx.createRadialGradient(a1.x, a1.y, 0, a1.x, a1.y, 0.9 * a1.s);
+  g.addColorStop(0, `rgba(${PAL.led},${0.25 + 0.2 * pulse})`); g.addColorStop(1, `rgba(${PAL.led},0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a1.x, a1.y, 0.9 * a1.s, 0, 7); ctx.fill();
+}
+function drawWaves(t, rays) {
+  const C = 1.7, S = 3.4, n = Math.ceil(MAXLEN / S), lw = Math.max(2, 0.08 * proj(DEVX, 0, DEVZ).s);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (let j = 0; j < n; j++) {
+    const d = (t * C) % S + j * S;
+    let prev = null, prevKey = "";
+    for (const r of rays) {
+      const pt = pointAt(r, d);
+      // show only the direct wave (white) and what a person sends back after the first hit (red); wall bounces are left out
+      if (!pt || (pt.touched ? pt.bounces !== 1 : pt.bounces !== 0)) { prev = null; continue; }
+      const key = pt.touched ? "t" : "f", q = proj(pt.x, 0.03, pt.z);
+      if (prev && key === prevKey && Math.hypot(pt.x - prev.x, pt.z - prev.z) < 0.8) {
+        ctx.strokeStyle = `rgba(${pt.touched ? PAL.echo : PAL.wave},${Math.max(0.2, 1 - d / 15)})`; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.moveTo(prev.px, prev.py); ctx.lineTo(q.x, q.y); ctx.stroke();
+      }
+      prev = { x: pt.x, z: pt.z, px: q.x, py: q.y }; prevKey = key;
+    }
+  }
+}
+function drawRays(rays) {
+  ctx.lineWidth = 1;
+  for (let i = 0; i < rays.length; i += 5) for (const g of rays[i]) {
+    const a = proj(g.x0, 0.02, g.z0), b = proj(g.x1, 0.02, g.z1);
+    ctx.strokeStyle = g.touched ? "rgba(255,190,70,.22)" : "rgba(79,195,247,.12)"; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+}
+function drawDesk(x, z) {
+  box(x, 0.72, z, 1.5, 0.06, 0.7, PAL.desk[0], PAL.desk[1]);
+  for (const [dx, dz] of [[0.05, 0.05], [1.4, 0.05], [0.05, 0.6], [1.4, 0.6]]) box(x + dx, 0, z + dz, 0.05, 0.72, 0.05, "#3b3b3b", "#2d2d2d");
+  box(x + 0.45, 0.78, z + 0.2, 0.5, 0.03, 0.3, "#8da4b3", "#6f8796");       // laptop base
+}
+function drawPerson(p, t) {
+  const f = proj(p.x, 0.03, p.z), ring = 0.45 + 0.25 * Math.sin(t * 4 + p.hue);
+  ctx.strokeStyle = `rgba(255,86,76,${0.55 - 0.3 * (ring - 0.2)})`; ctx.lineWidth = Math.max(2, 0.05 * f.s);
+  ctx.beginPath(); ctx.ellipse(f.x, f.y, ring * f.s, ring * f.s * Math.sin(cam.pitch), 0, 0, 7); ctx.stroke();
+  const base = proj(p.x, 0, p.z), top = proj(p.x, 1.45, p.z), hip = proj(p.x, 0.85, p.z), head = proj(p.x, 1.62, p.z), s = base.s;
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.32 * s, 0.14 * s * Math.sin(cam.pitch) + 2, 0, 0, 7); ctx.fill();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = PAL.legs; ctx.lineWidth = 0.13 * s; ctx.beginPath(); ctx.moveTo(base.x - 0.09 * s, base.y); ctx.lineTo(hip.x - 0.06 * s, hip.y); ctx.moveTo(base.x + 0.09 * s, base.y); ctx.lineTo(hip.x + 0.06 * s, hip.y); ctx.stroke();
+  ctx.strokeStyle = PAL.torso; ctx.lineWidth = 0.36 * s; ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+  ctx.fillStyle = PAL.head(p.hue); ctx.beginPath(); ctx.arc(head.x, head.y, 0.13 * s, 0, 7); ctx.fill();
+}
+
+const hist = []; let smooth = 0, last = performance.now(), t0 = last;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = (now - t0) / 1000;
+  if (!EMBED && $("spin").checked) cam.yaw += dt * 0.25;
+  movePeople(dt);
+  ctx.clearRect(0, 0, vw, vh);
+  const g = ctx.createLinearGradient(0, 0, 0, vh); g.addColorStop(0, PAL.bg0); g.addColorStop(1, PAL.bg1); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
+  const rays = fan(W, D, people, DEVX, DEVZ);
+  drawRoom(); drawWaves(t, rays); if ($("rays").checked) drawRays(rays);
+  drawWalls(); drawDoorAndDevice(t);
+  const items = [{ d: proj(6.6, 0, 6.4).d, f: () => drawDesk(6.0, 6.2) }, { d: proj(2.4, 0, 6.4).d, f: () => drawDesk(1.7, 6.2) }]
+    .concat(people.map(p => ({ d: proj(p.x, 0, p.z).d, f: () => drawPerson(p, performance.now() / 1000) })));
+  items.sort((a, b) => b.d - a.d).forEach(i => i.f());
+  // meter
+  const raw = rays.filter(r => r.some(s => s.touched)).length / rays.length + (Math.random() - 0.5) * 0.006;
+  smooth += (raw - smooth) * 0.12; hist.push(smooth); if (hist.length > 300) hist.shift();
+  const occ = smooth > 0.03;
+  $("verdict").textContent = occ ? "PERSON DETECTED" : "EMPTY ROOM"; $("verdict").className = occ ? "person" : "empty";
+  $("count").textContent = `${people.length} ${people.length === 1 ? "person" : "people"} · ${occ ? "signal pattern is disturbed" : "signal pattern steady"}`;
+  drawChart();
+  requestAnimationFrame(frame);
+}
+function drawChart() {
+  const c = $("chart"), x = c.getContext("2d"), w = c.width, h = c.height; x.clearRect(0, 0, w, h);
+  const y = v => h - 8 - Math.min(1, v / 0.6) * (h - 16);
+  x.strokeStyle = "#ffbe46"; x.setLineDash([6, 5]); x.beginPath(); x.moveTo(0, y(0.03)); x.lineTo(w, y(0.03)); x.stroke(); x.setLineDash([]);
+  x.fillStyle = "#ffbe46"; x.font = "20px system-ui"; x.fillText("threshold", 8, y(0.03) - 6);
+  x.strokeStyle = "#4fc3f7"; x.lineWidth = 3; x.beginPath(); hist.forEach((v, i) => { const px = i / 299 * w; i ? x.lineTo(px, y(v)) : x.moveTo(px, y(v)); }); x.stroke();
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>
