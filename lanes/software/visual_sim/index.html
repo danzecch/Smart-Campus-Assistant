@@ -47,10 +47,10 @@
   <div id="verdict" class="empty">EMPTY ROOM</div>
   <div style="font-size:13px;color:#b8d0de" id="count">0 people · signal pattern steady</div>
   <canvas id="chart" width="600" height="180"></canvas>
-  <div class="legend"><span><i style="background:#4fc3f7"></i>wave, undisturbed</span><span><i style="background:#ffbe46"></i>wave, hit a person</span></div>
+  <div class="legend"><span><i style="background:#4fc3f7"></i>wave from the device</span><span><i style="background:#ff564c"></i>echo from a person</span></div>
 </div>
 
-<div class="panel" id="note"><b>Illustration, not real data.</b> The room is simplified: waves are drawn as rays that bounce off walls and people. Real Wi-Fi CSI measures how the signal changes; our board decides "empty" when the change stays small for 10 windows in a row.</div>
+<div class="panel" id="note"><b>Illustration, not real data.</b> Blue waves leave the device. A person blocks them and sends back a red echo. Real Wi-Fi CSI measures how the signal changes; our board decides "empty" when the change stays small for 10 windows in a row.</div>
 
 <script>
 //<core>
@@ -145,13 +145,13 @@ function addPerson() {
   for (let k = 0; k < 60; k++) {
     const x = 0.9 + Math.random() * (W - 1.8), z = 1.4 + Math.random() * (D - 2.2);
     if (Math.hypot(x - DEVX, z - DEVZ) < 1.6 || people.some(p => Math.hypot(p.x - x, p.z - z) < 1.0)) continue;
-    people.push({ x, z, r: 0.28, tx: x, tz: z, hue: 28 + Math.random() * 40 }); return;
+    people.push({ x, z, r: 0.4, tx: x, tz: z, hue: 28 + Math.random() * 40 }); return;
   }
 }
 const $ = id => document.getElementById(id);
 const EMBED = /[?&]embed=1/.test(location.search); if (EMBED) document.body.classList.add("embed");
-const PAL = EMBED ? { bg0: "#0e1114", bg1: "#0e1114", floor: "#161a1e", floorLine: "#3a4147", wall: "170,175,180", door: "rgba(120,124,128,.8)", doorLine: "#9aa0a6", dev: ["#4a5057", "#3a3f45"], led: "238,240,243", wave: "238,240,243", torso: "#e8e8e8", legs: "#6b7178", head: () => "#f2f2f2", desk: ["#4a4f55", "#3a3e43"], gridc: "255,255,255" }
-  : { bg0: "#0b1620", bg1: "#122636", floor: "#10222f", floorLine: "#2a4d66", wall: "130,180,210", door: "rgba(150,110,70,.85)", doorLine: "#d9b27c", dev: ["#355a75", "#2a475d"], led: "79,195,247", wave: "79,195,247", torso: "#ffd166", legs: "#3d6a8c", head: h => `hsl(${h} 70% 78%)`, desk: ["#6b5a45", "#54463a"], gridc: "120,170,200" };
+const PAL = EMBED ? { bg0: "#0e1114", bg1: "#0e1114", floor: "#161a1e", floorLine: "#3a4147", wall: "170,175,180", door: "rgba(120,124,128,.8)", doorLine: "#9aa0a6", dev: ["#4a5057", "#3a3f45"], led: "238,240,243", wave: "238,240,243", echo: "255,86,76", torso: "#e8e8e8", legs: "#6b7178", head: () => "#f2f2f2", desk: ["#4a4f55", "#3a3e43"], gridc: "255,255,255" }
+  : { bg0: "#0b1620", bg1: "#122636", floor: "#10222f", floorLine: "#2a4d66", wall: "130,180,210", door: "rgba(150,110,70,.85)", doorLine: "#d9b27c", dev: ["#355a75", "#2a475d"], led: "79,195,247", wave: "79,195,247", echo: "255,86,76", torso: "#ffd166", legs: "#3d6a8c", head: h => `hsl(${h} 70% 78%)`, desk: ["#6b5a45", "#54463a"], gridc: "120,170,200" };
 function notify() { try { if (parent !== window) parent.postMessage({ sim: "people", n: people.length }, "*"); } catch (e) {} }
 $("add").onclick = () => { addPerson(); notify(); };
 $("remove").onclick = () => { people.pop(); notify(); };
@@ -202,23 +202,31 @@ function drawDoorAndDevice(t) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a1.x, a1.y, 0.9 * a1.s, 0, 7); ctx.fill();
 }
 function drawWaves(t, rays) {
-  const C = 1.6, S = 3.6, n = Math.floor(MAXLEN / S);
+  const C = 1.7, S = 3.4, n = Math.ceil(MAXLEN / S), lw = Math.max(2, 0.09 * proj(DEVX, 0, DEVZ).s);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
   for (let j = 0; j < n; j++) {
     const d = (t * C) % S + j * S;
-    let prev = null, prevKey = "";
-    for (let i = 0; i < rays.length; i++) {
-      const pt = pointAt(rays[i], d);
-      if (!pt) { prev = null; continue; }
-      if (pt.bounces > 2) { prev = null; continue; }
-      const key = pt.bounces + (pt.touched ? "t" : "f");
-      const p = proj(pt.x, 0.03, pt.z);
-      if (prev && key === prevKey && Math.hypot(pt.x - prev.x, pt.z - prev.z) < 0.9) {
-        const amp = Math.min(1, Math.exp(-d / 16) * Math.pow(0.75, pt.bounces) * (pt.touched ? 1.6 : 1.15));
-        ctx.strokeStyle = pt.touched ? `rgba(255,190,70,${amp})` : `rgba(${PAL.wave},${amp})`;
-        ctx.lineWidth = Math.max(1.4, (pt.touched ? 0.1 : 0.07) * p.s);
-        ctx.beginPath(); ctx.moveTo(prev.px, prev.py); ctx.lineTo(p.x, p.y); ctx.stroke();
+    // 1) the wave sent by the device: one clean arc, it stops at walls and at people (that gap is the shadow)
+    ctx.strokeStyle = `rgba(${PAL.wave},${Math.max(0.15, 1 - d / 13)})`; ctx.lineWidth = lw; ctx.beginPath();
+    let pen = false;
+    for (const r of rays) {
+      const g = r[0], len = g.s1 - g.s0;
+      if (d >= len) { pen = false; continue; }
+      const q = proj(g.x0 + (g.x1 - g.x0) * d / len, 0.03, g.z0 + (g.z1 - g.z0) * d / len);
+      if (pen) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); pen = true;
+    }
+    ctx.stroke();
+    // 2) the echo: when the wave reaches a person, that person sends a red wave of their own
+    for (const p of people) {
+      const dp = Math.hypot(p.x - DEVX, p.z - DEVZ) - p.r, r = d - dp;
+      if (r <= 0.05 || r > 7) continue;
+      ctx.strokeStyle = `rgba(${PAL.echo},${Math.max(0.12, 0.95 - r / 7)})`; ctx.lineWidth = lw; ctx.beginPath(); pen = false;
+      for (let a = 0; a <= 64; a++) {
+        const th = a / 64 * Math.PI * 2, x = p.x + Math.cos(th) * (r + p.r), z = p.z + Math.sin(th) * (r + p.r);
+        if (x < 0.02 || x > W - 0.02 || z < 0.02 || z > D - 0.02) { pen = false; continue; }
+        const q = proj(x, 0.03, z); if (pen) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); pen = true;
       }
-      prev = { x: pt.x, z: pt.z, px: p.x, py: p.y }; prevKey = key;
+      ctx.stroke();
     }
   }
 }
@@ -236,7 +244,7 @@ function drawDesk(x, z) {
 }
 function drawPerson(p, t) {
   const f = proj(p.x, 0.03, p.z), ring = 0.45 + 0.25 * Math.sin(t * 4 + p.hue);
-  ctx.strokeStyle = `rgba(255,190,70,${0.55 - 0.3 * (ring - 0.2)})`; ctx.lineWidth = Math.max(2, 0.05 * f.s);
+  ctx.strokeStyle = `rgba(255,86,76,${0.55 - 0.3 * (ring - 0.2)})`; ctx.lineWidth = Math.max(2, 0.05 * f.s);
   ctx.beginPath(); ctx.ellipse(f.x, f.y, ring * f.s, ring * f.s * Math.sin(cam.pitch), 0, 0, 7); ctx.stroke();
   const base = proj(p.x, 0, p.z), top = proj(p.x, 1.45, p.z), hip = proj(p.x, 0.85, p.z), head = proj(p.x, 1.62, p.z), s = base.s;
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.32 * s, 0.14 * s * Math.sin(cam.pitch) + 2, 0, 0, 7); ctx.fill();
@@ -249,7 +257,7 @@ function drawPerson(p, t) {
 const hist = []; let smooth = 0, last = performance.now(), t0 = last;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = (now - t0) / 1000;
-  if ($("spin").checked) cam.yaw += dt * 0.25;
+  if (!EMBED && $("spin").checked) cam.yaw += dt * 0.25;
   movePeople(dt);
   ctx.clearRect(0, 0, vw, vh);
   const g = ctx.createLinearGradient(0, 0, 0, vh); g.addColorStop(0, PAL.bg0); g.addColorStop(1, PAL.bg1); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);

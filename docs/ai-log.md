@@ -118,3 +118,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-29 asked: no camera rotation in admin, slower and clearer waves. AI disabled drag/zoom when embedded, slowed waves (1.6 m/s), drew only up to 2 bounces with thicker lines. Human checked: look at the admin simulator.
 - 2026-11-29 asked: remove the PERSON DETECTED box in the admin simulator. AI hid the meter in the embed. Human checked: look at the admin page.
 - 2026-11-29 asked: make the admin simulator color minimal. AI added a grey/white palette for the embed (only touched waves stay amber). Human checked: look at the admin page.
+- 2026-11-29 asked: waves too chaotic, show clearly how a person disturbs them, maybe red. AI redrew waves: one clean arc from the device that stops at walls and people (shadow), plus a red echo ring sent by each person. Human checked: look at the admin page.
