@@ -49,7 +49,7 @@ flowchart LR
 | `lanes/software/` | **Kiosk server** (`kiosk_server.py`), object detector, guard page, student pages, Velxio bridge, board sketches, 200+ tests |
 | `lanes/demo/`, `lanes/hardware/`, `lanes/pitch/` | Team lanes: demo site, hardware notes, pitch |
 | `docs/` | Working log (`ai-log.md`), requests between team members, reflection report |
-| `SPEC.md`, `PITCH.md`, `PLAYBOOK.md`, `CLAUDE.md` | Challenge spec, pitch notes and the team's working rules |
+| `SPEC.md`, `PITCH.md` | Challenge spec and pitch notes |
 
 **What the kiosk is.** A small Python server (port 8080) that: takes the room photo and runs the detector, watches the campus site for released bookings, waits for the "released" mail before asking for the photo, serves the guard page (`/guard`) and the student lost items pages, and serves the bridge and pop-up scripts.
 
