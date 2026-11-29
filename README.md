@@ -47,6 +47,7 @@ flowchart LR
 | `campus_app/` | Booking site (FastAPI, SQLite): bookings, release logic, mails, lost items, admin page with pop-ups |
 | `csi_ml/` | Wi-Fi CSI presence model, recorded replay data, stand-in board script (`velxio_test/sim_mqtt_device.py`) |
 | `lanes/software/` | **Kiosk server** (`kiosk_server.py`), object detector, guard page, student pages, Velxio bridge, board sketches, 200+ tests |
+| `lanes/software/visual_sim/` | **Wi-Fi sensing simulator**: one HTML file (no install), a 3D room with a door and our device. Add or remove people and watch the waves bounce and change. Illustration, not real data. |
 | `lanes/demo/`, `lanes/hardware/`, `lanes/pitch/` | Team lanes: demo site, hardware notes, pitch |
 | `docs/` | Working log (`ai-log.md`), requests between team members, reflection report |
 | `SPEC.md`, `PITCH.md`, `PLAYBOOK.md`, `CLAUDE.md` | Challenge spec, pitch notes and the team's working rules |
