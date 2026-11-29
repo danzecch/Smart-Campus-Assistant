@@ -100,3 +100,5 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: reload /admin, the upload box is gone, pop-ups still show.
 - 2026-11-29 asked: PDF of how everything works for jury questions. AI: wrote a 4 page brief (flow, real vs simulated, honest numbers, privacy, 16 Q&A, rubric, checklist) at lanes/software/JURY-BRIEF.pdf.
   Human check: read it once and fix anything that does not match what you will say.
+- 2026-11-29 asked: make GitHub presentable for the jury, README, remove clutter. AI: scanned the whole history for secrets (none found), wrote a top-level README.md (flow, real vs simulated, repo map, run steps, tests, limits). README is outside the lane folder: written on Daniele's request.
+  Human check: repo is still private and main still has the old template; deletions and visibility need his OK.
