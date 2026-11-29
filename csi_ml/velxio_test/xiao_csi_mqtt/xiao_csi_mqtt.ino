@@ -16,7 +16,7 @@
 const char* WIFI_SSID = "Velxio-GUEST";          // built-in open network
 const char* MQTT_HOST = "broker.hivemq.com";     // public broker (alternative: test.mosquitto.org)
 const int   MQTT_PORT = 1883;
-const char* TOPIC     = "campus-423f1fe9895aeff5";             // = MQTT_TOPIC in campus_app/.env
+const char* TOPIC     = "campus-CHANGE-ME";    // your own random topic, = MQTT_TOPIC in campus_app/.env (never commit the real one)
 const char* ROOM      = "Z.1.09";                // informational; the website decides which room the board is in
 
 // ==== MQTT_TYPES_BEGIN ====

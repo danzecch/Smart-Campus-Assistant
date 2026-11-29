@@ -36,6 +36,9 @@ def start(next_window, handle_result, enabled=True):
     if not (enabled and mqtt and topic()):
         state["error"] = "disabled (no paho-mqtt, no MQTT_TOPIC in .env, or no replay data)"
         return
+    if topic().endswith("CHANGE-ME"):   # public broker: a shared default topic would mix strangers' messages in
+        state["error"] = "disabled: set your own random MQTT_TOPIC in .env (see .env.example)"
+        return
     state["enabled"] = True
     base = topic()
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"campus-web-{secrets.token_hex(4)}")

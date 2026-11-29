@@ -57,14 +57,19 @@ flowchart LR
 ## Run it (macOS, Python 3.12)
 
 ```bash
-git clone https://github.com/danzecch/hackathon-template.git && cd hackathon-template
-git checkout lane/software
+git clone https://github.com/danzecch/Smart-Campus-Assistant.git && cd Smart-Campus-Assistant
 python3 -m venv .venv
 .venv/bin/pip install -r lanes/software/requirements.txt -r campus_app/requirements.txt
 cp campus_app/.env.example campus_app/.env      # set MQTT_TOPIC, optional SMTP_USER / SMTP_PASSWORD / MAIL_FROM
 ```
 
-Then start four things (each in its own terminal, or double-click the `.command` files in `lanes/software/`):
+**MQTT topic.** The broker is public, so pick your own random topic and put it in `campus_app/.env` (`MQTT_TOPIC=`) and, if you use the Velxio board, in the sketch (`TOPIC` in `csi_ml/velxio_test/xiao_csi_mqtt/xiao_csi_mqtt.ino`). Never commit it. The site refuses to start the MQTT link with the placeholder `campus-CHANGE-ME`.
+
+```bash
+python3 -c "import secrets; print('campus-' + secrets.token_hex(12))"
+```
+
+Then start three things, each in its own terminal (or double-click the `.command` files in `lanes/software/`). The stand-in board can be replaced by the Velxio board (below):
 
 ```bash
 (cd csi_ml/velxio_test && ../../.venv/bin/python sim_mqtt_device.py "<MQTT_TOPIC>" --host broker.hivemq.com --seconds 86400)   # stand-in CSI board
@@ -77,6 +82,16 @@ Pages: booking site and admin `http://127.0.0.1:8000/admin`, kiosk `http://local
 **Simulated board.** Follow `lanes/software/board/VELXIO-STEPS.md` to run the sketch in Velxio, then load the bridge in the Velxio tab with a script tag pointing to `http://localhost:8080/velxio_bridge.js`.
 
 **Demo cycle.** In the admin page: set the CSI scenario to "occupied", book the current slot, set "empty". The booking is released, the mail goes out, the photo is taken, and the booker gets the item mail.
+
+## Links
+
+| What | Link |
+|---|---|
+| Source code | https://github.com/danzecch/Smart-Campus-Assistant |
+| Jury brief (4 pages, how it works, Q&A) | [`lanes/software/JURY-BRIEF.pdf`](lanes/software/JURY-BRIEF.pdf) |
+| Board simulator used | Velxio, XIAO ESP32-S3 Sense: https://velxio.dev (steps in `lanes/software/board/VELXIO-STEPS.md`) |
+| Live demo during the hackathon | https://rooms.olivotics.com (booking site), https://campus.olivotics.com (kiosk). Ran on a team laptop through a Cloudflare tunnel, so it may be offline now; run it locally as above |
+| Detector | YOLOv8 by Ultralytics (pretrained COCO / ImageNet weights, exported to ONNX): https://github.com/ultralytics/ultralytics |
 
 ## Settings worth knowing
 
@@ -92,7 +107,8 @@ Pages: booking site and admin `http://127.0.0.1:8000/admin`, kiosk `http://local
 ## Tests
 
 ```bash
-python3 -m pytest lanes/software/tests campus_app/tests -q
+(cd lanes/software && ../../.venv/bin/python -m pytest tests -q)
+(cd campus_app && ../.venv/bin/python -m pytest tests -q)
 ```
 
 ## Honest limits
@@ -101,4 +117,4 @@ Tested on a handful of real photos, not a benchmark. Large objects fully in view
 
 ## Privacy
 
-Detection runs locally. External services are used only for the MQTT broker (CSI replay), Gmail (mails) and an optional Cloudflare link. Occupancy comes from Wi-Fi, not from pictures of people. The full photo is not kept; the cropped item and a picture with a red box stay until the guard decides.
+Detection runs locally. External services are used only for the MQTT broker (CSI replay; public broker without a password, so the topic is kept secret and out of git, and a real deployment would use a broker with authentication), Gmail (mails) and an optional Cloudflare link. Occupancy comes from Wi-Fi, not from pictures of people. The full photo is not kept; the cropped item and a picture with a red box stay until the guard decides.
