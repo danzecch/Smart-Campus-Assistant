@@ -98,6 +98,23 @@ class OnnxDetector:
         return res
 
 
+    def detect_wide(self, img: np.ndarray, conf: float = 0.25, iou: float = 0.5, zoom_out: float = 0.6) -> list[Detection]:
+        """detect() on the photo and again on a zoomed-out copy. A big, close object (a ball filling half the frame) is
+        often missed at full size and found at 0.6x (measured: sports ball not found at 1.0x, 0.92 at 0.65x)."""
+        res = self.detect(img, conf, iou)
+        h, w = img.shape[:2]
+        nh, nw = int(h * zoom_out), int(w * zoom_out)
+        top, left = (h - nh) // 2, (w - nw) // 2
+        canvas = np.full((h, w, 3), 114, np.uint8)
+        canvas[top:top + nh, left:left + nw] = cv2.resize(img, (nw, nh))
+        for d in self.detect(canvas, conf, iou):
+            x1, y1, x2, y2 = d.box
+            box = (int(np.clip((x1 - left) / zoom_out, 0, w)), int(np.clip((y1 - top) / zoom_out, 0, h)),
+                   int(np.clip((x2 - left) / zoom_out, 0, w)), int(np.clip((y2 - top) / zoom_out, 0, h)))
+            res.append(Detection(d.name, d.conf, box))
+        return res
+
+
 # ---------------------------------------------------------------- image diff
 def changed_mask(base: np.ndarray, photo: np.ndarray, thresh: float = 28.0) -> np.ndarray:
     """Binary mask of what changed. Tolerant to brightness change and sensor noise."""

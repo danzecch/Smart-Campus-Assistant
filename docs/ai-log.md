@@ -104,3 +104,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
   Human check: repo is still private and main still has the old template; deletions and visibility need his OK.
 - 2026-11-29 asked: clean up repo and make it public. AI removed check_sim.py and check_kiosk.py, fixed test_bridge for chunked photos, deleted merged branch claude/eloquent-euler-pvdpud, kept seed.py (test_kiosk needs it) and import/campus (unique history). Human checked: merged PR #1.
 - 2026-11-29 asked: do not name the item in the lost-item mail (detection not reliable). AI changed one line in campus_app/logic.py (Nebi file, on user request) and added campus_app/tests/test_lost_mail.py. Human checked: next real mail.
+- 2026-11-29 asked: test run. Ball (large, close) was not found: detector sees it at 0.65x (0.92) but not at 1.0x. AI added detect_wide (also scans a zoomed-out copy) + real-photo test. Human checked: live test with webcam next.
