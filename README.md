@@ -1,4 +1,4 @@
-# Alive or Left Behind
+# Smart Campus
 
 Smart Campus Room Assistant (Infineon challenge, AAU AI Hackathon "Campus Compile", 27 to 29 Nov 2026).
 
