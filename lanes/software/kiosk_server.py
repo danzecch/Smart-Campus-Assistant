@@ -567,6 +567,18 @@ def make_server(root: str, port: int = 8080, detector=None, host: str = "127.0.0
             b = self._body()
             if not isinstance(b, dict):
                 return self._send(400, {"error": "bad json"})
+            if self.path == "/api/reset_demo":  # demo only: forget found items and all pictures. This machine only, confirm needed.
+                if self.client_address[0] not in ("127.0.0.1", "::1") or b.get("confirm") is not True:
+                    return self._send(400 if b.get("confirm") is not True else 403, {"error": "needs confirm from this machine"})
+                for sub in ("crops", "private", "test_photos"):
+                    d = os.path.join(root, sub)
+                    for fn in os.listdir(d) if os.path.isdir(d) else []:
+                        fp = os.path.join(d, fn)
+                        if os.path.isfile(fp):
+                            os.remove(fp)
+                open(cat.path, "w").close()
+                scan_log.clear()
+                return self._send(200, {"ok": True})
             if self.path == "/api/suggest":  # name the item in a fresh photo, saves nothing
                 try:
                     raw = base64.b64decode(b["image"].split(",", 1)[1])

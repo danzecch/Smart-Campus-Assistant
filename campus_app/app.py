@@ -304,6 +304,20 @@ async def admin_scenario(request: Request, _: bool = Depends(admin_ok)):
     return {"ok": True}
 
 
+@app.post("/api/admin/reset")
+async def admin_reset(_: bool = Depends(admin_ok)):
+    out = logic.reset_demo(UPLOADS)
+    base = os.getenv("KIOSK_URL", "").rstrip("/")
+    if base:                       # the kiosk forgets its found items and pictures too (same Mac, loopback only)
+        try:
+            import json as _j, urllib.request as _u
+            _u.urlopen(_u.Request(base + "/api/reset_demo", _j.dumps({"confirm": True}).encode(), {"Content-Type": "application/json"}), timeout=3).read()
+            out["kiosk"] = "reset"
+        except Exception:  # noqa: BLE001 – kiosk down: the campus side is still reset
+            out["kiosk"] = "not reached"
+    return out
+
+
 @app.post("/api/admin/public-link")
 async def admin_public_link(request: Request, _: bool = Depends(admin_ok)):
     url = (await request.json()).get("url", "").strip().rstrip("/")

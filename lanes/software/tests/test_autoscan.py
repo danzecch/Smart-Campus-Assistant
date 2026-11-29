@@ -403,3 +403,19 @@ def test_weak_bag_guess_is_ignored_but_a_sure_one_counts(tmp_path, monkeypatch, 
         assert scan(base2)[1]["items"][0]["label"] == "bag"
     finally:
         srv.shutdown(); srv2.shutdown()
+
+
+def test_reset_demo_clears_items_crops_and_scan_log_but_only_from_this_machine(tmp_path, monkeypatch, campus):
+    srv, base = make(tmp_path, monkeypatch, campus[0], LAPTOP)
+    try:
+        assert scan(base)[1]["status"] == "flagged"
+        assert os.listdir(tmp_path / "crops") and (tmp_path / "items.jsonl").read_text().strip()
+        os.makedirs(tmp_path / "test_photos", exist_ok=True); (tmp_path / "test_photos" / "x.jpg").write_bytes(b"x")
+        st, r = call(base, "/api/reset_demo", {"confirm": True})
+        assert st == 200 and r["ok"]
+        assert os.listdir(tmp_path / "crops") == [] and os.listdir(tmp_path / "test_photos") == []
+        assert (tmp_path / "items.jsonl").read_text().strip() == ""
+        assert call(base, "/api/scan_status")[1]["scans"] == []
+        assert call(base, "/api/reset_demo", {})[0] == 400      # needs confirm
+    finally:
+        srv.shutdown()
