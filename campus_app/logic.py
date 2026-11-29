@@ -252,7 +252,7 @@ def add_lost_item(room_id, image, label=None, confidence=None, notify=True):
     if notify and b:
         mailer.send(b["email"], f"Did you leave something in {rm['name']}?",
                     f"Hi {b['name']},\n\nafter your booking '{b['title']}' ({fmt_range(b)}) the room camera noticed "
-                    f"an item left behind in {rm['name']}: {label}.\nThe photo is attached.\n\n"
+                    f"something left behind in {rm['name']}.\nThe photo is attached, please check if it is yours.\n\n"
                     f"If it's yours, mark it here and pick it up: {base_url()}/lost#item-{iid}\n\n"
                     f"Smart Campus Room Assistant", kind="lost", attachment=image)
     return iid
