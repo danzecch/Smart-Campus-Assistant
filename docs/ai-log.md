@@ -123,3 +123,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-29 asked: only a Spawn person and a Remove person button, not an add-many button. AI made spawn place one person at a fixed spot, remove clears, hid Clear room. Human checked: look at the admin page.
 - 2026-11-29 asked: ray lines should be sinusoidal waves. AI draws each ray pulse as a sine wave across its direction (red after a person hit). Human checked: look at the admin page.
 - 2026-11-29 asked: CSI replay labels on the buttons, and go back to wave fronts instead of radial lines. AI restored arc wave fronts (white direct, red only after hitting a person, wall bounces hidden) and added CSI replay captions to the buttons. Human checked: look at the admin page.
+- 2026-11-29 asked: Spawn person should show about 3 people. AI spawns 3 people at fixed spots (Remove clears all). Human checked: look at the admin page.
