@@ -15,25 +15,17 @@ def test_admin_has_no_test_email_or_explainers():
         assert gone not in a, gone
 
 
-def test_scenario_buttons_are_room_sketches_not_text():
+def test_scenario_control_is_the_3d_room_simulator():
     a = read("admin.html")
-    assert a.count('class="roomsketch"') == 2 and 'aria-label="1 person"' in a and 'aria-label="Empty room"' in a
-    assert 'class="person"' in a and a.count('class="person"') == 1   # only the occupied sketch has a person
+    assert '<iframe id="sim"' in a and "/static/sim.html?embed=1" in a
+    assert 'class="roomsketch"' not in a
+    assert 'sim: "set"' in a and 'm.sim !== "people"' in a and "scen(k +" in a   # simulator <-> replay scenario
 
 
-def test_sketches_have_captions():
-    a = read("admin.html")
-    assert "CSI replay: 1 person" in a and "CSI replay: no person" in a
-
-
-def test_sketches_show_wifi_waves_and_a_reflection_only_with_a_person():
-    a = read("admin.html")
-    assert a.count('class="wifi"') == 2 and a.count('class="reflect"') == 1
-
-
-def test_waves_are_animated():
-    a = read("admin.html")
-    assert "@keyframes" in a and ".wifi path" in a and ".reflect path" in a
+def test_simulator_page_is_served_and_reports_people():
+    s = read("sim.html")
+    assert "requestAnimationFrame" in s and 'sim: "people"' in s and 'd.sim !== "set"' in s
+    assert "<script src=" not in s
 
 
 def test_admin_has_reset_button_with_confirmation():

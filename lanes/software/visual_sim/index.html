@@ -24,6 +24,9 @@
   .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
   #note { left: 16px; bottom: 16px; max-width: 420px; font-size: 12.5px; color: #8fb0c4; }
   #note b { color: #e8f1f6; }
+  body.embed #note, body.embed #ctl p { display: none; }
+  body.embed #ctl { top: 8px; left: 8px; padding: 10px 12px; } body.embed #meter { right: 8px; bottom: 8px; width: 250px; padding: 10px 12px; }
+  body.embed #verdict { font-size: 18px; } body.embed #chart { height: 60px; }
 </style>
 </head><body>
 <canvas id="cv"></canvas>
@@ -144,9 +147,12 @@ function addPerson() {
   }
 }
 const $ = id => document.getElementById(id);
-$("add").onclick = addPerson;
-$("remove").onclick = () => people.pop();
-$("clear").onclick = () => { people.length = 0; };
+const EMBED = /[?&]embed=1/.test(location.search); if (EMBED) document.body.classList.add("embed");
+function notify() { try { if (parent !== window) parent.postMessage({ sim: "people", n: people.length }, "*"); } catch (e) {} }
+$("add").onclick = () => { addPerson(); notify(); };
+$("remove").onclick = () => { people.pop(); notify(); };
+$("clear").onclick = () => { people.length = 0; notify(); };
+addEventListener("message", e => { const d = e.data; if (!d || d.sim !== "set") return; if (d.n > 0 && !people.length) addPerson(); if (d.n === 0 && people.length) people.length = 0; });
 
 let drag = null;
 cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
