@@ -25,6 +25,7 @@
   .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
   #note { left: 16px; bottom: 16px; max-width: 420px; font-size: 12.5px; color: #8fb0c4; }
   #note b { color: #e8f1f6; }
+  body.embed button#add { background: #2f3338; border-color: #454b51; } body.embed button { background: #23272b; border-color: #3a4147; } body.embed #ctl, body.embed .panel { background: rgba(20,23,26,.85); border-color: #2c3136; }
   body.embed #note, body.embed #ctl p, body.embed #ctl h1, body.embed #ctl div:nth-of-type(2), body.embed #ctl div:nth-of-type(3), body.embed #meter, body.embed #chart, body.embed .legend, body.embed #count { display: none; }
   body.embed #ctl { top: 8px; left: 8px; padding: 10px 12px; } body.embed #meter { right: 8px; bottom: 8px; width: 250px; padding: 10px 12px; }
   body.embed #verdict { font-size: 18px; } body.embed #chart { height: 60px; }
@@ -149,6 +150,8 @@ function addPerson() {
 }
 const $ = id => document.getElementById(id);
 const EMBED = /[?&]embed=1/.test(location.search); if (EMBED) document.body.classList.add("embed");
+const PAL = EMBED ? { bg0: "#0e1114", bg1: "#0e1114", floor: "#161a1e", floorLine: "#3a4147", wall: "170,175,180", door: "rgba(120,124,128,.8)", doorLine: "#9aa0a6", dev: ["#4a5057", "#3a3f45"], led: "238,240,243", wave: "238,240,243", torso: "#e8e8e8", legs: "#6b7178", head: () => "#f2f2f2", desk: ["#4a4f55", "#3a3e43"], gridc: "255,255,255" }
+  : { bg0: "#0b1620", bg1: "#122636", floor: "#10222f", floorLine: "#2a4d66", wall: "130,180,210", door: "rgba(150,110,70,.85)", doorLine: "#d9b27c", dev: ["#355a75", "#2a475d"], led: "79,195,247", wave: "79,195,247", torso: "#ffd166", legs: "#3d6a8c", head: h => `hsl(${h} 70% 78%)`, desk: ["#6b5a45", "#54463a"], gridc: "120,170,200" };
 function notify() { try { if (parent !== window) parent.postMessage({ sim: "people", n: people.length }, "*"); } catch (e) {} }
 $("add").onclick = () => { addPerson(); notify(); };
 $("remove").onclick = () => { people.pop(); notify(); };
@@ -172,8 +175,8 @@ function movePeople(dt) {
 
 function drawRoom() {
   // floor
-  poly([proj(0, 0, 0), proj(W, 0, 0), proj(W, 0, D), proj(0, 0, D)], "#10222f", "#2a4d66", 2);
-  ctx.strokeStyle = "rgba(120,170,200,.12)"; ctx.lineWidth = 1;
+  poly([proj(0, 0, 0), proj(W, 0, 0), proj(W, 0, D), proj(0, 0, D)], PAL.floor, PAL.floorLine, 2);
+  ctx.strokeStyle = `rgba(${PAL.gridc},.10)`; ctx.lineWidth = 1;
   for (let i = 1; i < W; i++) { const a = proj(i, 0, 0), b = proj(i, 0, D); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
   for (let j = 1; j < D; j++) { const a = proj(0, 0, j), b = proj(W, 0, j); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
 }
@@ -181,21 +184,21 @@ function drawWalls() {
   const H = 2.8, walls = [[[0, 0], [W, 0]], [[W, 0], [W, D]], [[W, D], [0, D]], [[0, D], [0, 0]]];
   const items = walls.map(w => { const pts = [proj(w[0][0], 0, w[0][1]), proj(w[1][0], 0, w[1][1]), proj(w[1][0], H, w[1][1]), proj(w[0][0], H, w[0][1])]; return { pts, d: (pts[0].d + pts[1].d) / 2 }; });
   const far = Math.max(...items.map(i => i.d)), near = Math.min(...items.map(i => i.d));
-  items.sort((a, b) => b.d - a.d).forEach(w => { const k = (far - w.d) / (far - near + 1e-6); poly(w.pts, `rgba(60,100,130,${0.30 - 0.22 * k})`, `rgba(130,180,210,${0.55 - 0.3 * k})`, 1.5); });
+  items.sort((a, b) => b.d - a.d).forEach(w => { const k = (far - w.d) / (far - near + 1e-6); poly(w.pts, EMBED ? `rgba(255,255,255,${0.05 - 0.03 * k})` : `rgba(60,100,130,${0.30 - 0.22 * k})`, `rgba(${PAL.wall},${0.55 - 0.3 * k})`, 1.5); });
 }
 function drawDoorAndDevice(t) {
   // door in the front wall (z = 0)
-  poly([proj(DOOR[0], 0, 0.02), proj(DOOR[1], 0, 0.02), proj(DOOR[1], 2.1, 0.02), proj(DOOR[0], 2.1, 0.02)], "rgba(150,110,70,.85)", "#d9b27c", 2);
+  poly([proj(DOOR[0], 0, 0.02), proj(DOOR[1], 0, 0.02), proj(DOOR[1], 2.1, 0.02), proj(DOOR[0], 2.1, 0.02)], PAL.door, PAL.doorLine, 2);
   const k = proj(DOOR[1] - 0.18, 1.0, 0.02); ctx.fillStyle = "#e9d9b8"; ctx.beginPath(); ctx.arc(k.x, k.y, Math.max(2, 0.05 * k.s), 0, 7); ctx.fill();
   // device next to the door
-  box(DEVX - 0.2, 1.35, 0.03, 0.4, 0.26, 0.14, "#355a75", "#2a475d");
+  box(DEVX - 0.2, 1.35, 0.03, 0.4, 0.26, 0.14, PAL.dev[0], PAL.dev[1]);
   const a0 = proj(DEVX, 1.61, 0.1), a1 = proj(DEVX, 2.05, 0.1);
   ctx.strokeStyle = "#cfe3ee"; ctx.lineWidth = Math.max(2, 0.03 * a0.s); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke();
   const led = proj(DEVX - 0.12, 1.48, 0.18), pulse = 0.55 + 0.45 * Math.sin(t * 5);
-  ctx.fillStyle = `rgba(79,195,247,${pulse})`; ctx.beginPath(); ctx.arc(led.x, led.y, Math.max(2, 0.04 * led.s), 0, 7); ctx.fill();
+  ctx.fillStyle = `rgba(${PAL.led},${pulse})`; ctx.beginPath(); ctx.arc(led.x, led.y, Math.max(2, 0.04 * led.s), 0, 7); ctx.fill();
   // glow at the antenna tip
   const g = ctx.createRadialGradient(a1.x, a1.y, 0, a1.x, a1.y, 0.9 * a1.s);
-  g.addColorStop(0, `rgba(79,195,247,${0.35 + 0.25 * pulse})`); g.addColorStop(1, "rgba(79,195,247,0)");
+  g.addColorStop(0, `rgba(${PAL.led},${0.25 + 0.2 * pulse})`); g.addColorStop(1, `rgba(${PAL.led},0)`);
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a1.x, a1.y, 0.9 * a1.s, 0, 7); ctx.fill();
 }
 function drawWaves(t, rays) {
@@ -211,7 +214,7 @@ function drawWaves(t, rays) {
       const p = proj(pt.x, 0.03, pt.z);
       if (prev && key === prevKey && Math.hypot(pt.x - prev.x, pt.z - prev.z) < 0.9) {
         const amp = Math.min(1, Math.exp(-d / 16) * Math.pow(0.75, pt.bounces) * (pt.touched ? 1.6 : 1.15));
-        ctx.strokeStyle = pt.touched ? `rgba(255,190,70,${amp})` : `rgba(79,195,247,${amp})`;
+        ctx.strokeStyle = pt.touched ? `rgba(255,190,70,${amp})` : `rgba(${PAL.wave},${amp})`;
         ctx.lineWidth = Math.max(1.4, (pt.touched ? 0.1 : 0.07) * p.s);
         ctx.beginPath(); ctx.moveTo(prev.px, prev.py); ctx.lineTo(p.x, p.y); ctx.stroke();
       }
@@ -227,7 +230,7 @@ function drawRays(rays) {
   }
 }
 function drawDesk(x, z) {
-  box(x, 0.72, z, 1.5, 0.06, 0.7, "#6b5a45", "#54463a");
+  box(x, 0.72, z, 1.5, 0.06, 0.7, PAL.desk[0], PAL.desk[1]);
   for (const [dx, dz] of [[0.05, 0.05], [1.4, 0.05], [0.05, 0.6], [1.4, 0.6]]) box(x + dx, 0, z + dz, 0.05, 0.72, 0.05, "#3b3b3b", "#2d2d2d");
   box(x + 0.45, 0.78, z + 0.2, 0.5, 0.03, 0.3, "#8da4b3", "#6f8796");       // laptop base
 }
@@ -238,9 +241,9 @@ function drawPerson(p, t) {
   const base = proj(p.x, 0, p.z), top = proj(p.x, 1.45, p.z), hip = proj(p.x, 0.85, p.z), head = proj(p.x, 1.62, p.z), s = base.s;
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.32 * s, 0.14 * s * Math.sin(cam.pitch) + 2, 0, 0, 7); ctx.fill();
   ctx.lineCap = "round";
-  ctx.strokeStyle = "#3d6a8c"; ctx.lineWidth = 0.13 * s; ctx.beginPath(); ctx.moveTo(base.x - 0.09 * s, base.y); ctx.lineTo(hip.x - 0.06 * s, hip.y); ctx.moveTo(base.x + 0.09 * s, base.y); ctx.lineTo(hip.x + 0.06 * s, hip.y); ctx.stroke();
-  ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 0.36 * s; ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(top.x, top.y); ctx.stroke();
-  ctx.fillStyle = `hsl(${p.hue} 70% 78%)`; ctx.beginPath(); ctx.arc(head.x, head.y, 0.13 * s, 0, 7); ctx.fill();
+  ctx.strokeStyle = PAL.legs; ctx.lineWidth = 0.13 * s; ctx.beginPath(); ctx.moveTo(base.x - 0.09 * s, base.y); ctx.lineTo(hip.x - 0.06 * s, hip.y); ctx.moveTo(base.x + 0.09 * s, base.y); ctx.lineTo(hip.x + 0.06 * s, hip.y); ctx.stroke();
+  ctx.strokeStyle = PAL.torso; ctx.lineWidth = 0.36 * s; ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+  ctx.fillStyle = PAL.head(p.hue); ctx.beginPath(); ctx.arc(head.x, head.y, 0.13 * s, 0, 7); ctx.fill();
 }
 
 const hist = []; let smooth = 0, last = performance.now(), t0 = last;
@@ -249,7 +252,7 @@ function frame(now) {
   if ($("spin").checked) cam.yaw += dt * 0.25;
   movePeople(dt);
   ctx.clearRect(0, 0, vw, vh);
-  const g = ctx.createLinearGradient(0, 0, 0, vh); g.addColorStop(0, "#0b1620"); g.addColorStop(1, "#122636"); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
+  const g = ctx.createLinearGradient(0, 0, 0, vh); g.addColorStop(0, PAL.bg0); g.addColorStop(1, PAL.bg1); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
   const rays = fan(W, D, people, DEVX, DEVZ);
   drawRoom(); drawWaves(t, rays); if ($("rays").checked) drawRays(rays);
   drawWalls(); drawDoorAndDevice(t);
