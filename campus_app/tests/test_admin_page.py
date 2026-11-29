@@ -11,7 +11,7 @@ def test_no_language_button():
 
 def test_admin_has_no_test_email_or_explainers():
     a = read("admin.html")
-    for gone in ("Send a test email", "mailForm", "CSI replay:", "The board's readings", "magnitude"):
+    for gone in ("Send a test email", "mailForm", "streamed to the board", "The board's readings", "magnitude"):
         assert gone not in a, gone
 
 
@@ -19,3 +19,8 @@ def test_scenario_buttons_are_room_sketches_not_text():
     a = read("admin.html")
     assert a.count('class="roomsketch"') == 2 and 'aria-label="1 person"' in a and 'aria-label="Empty room"' in a
     assert 'class="person"' in a and a.count('class="person"') == 1   # only the occupied sketch has a person
+
+
+def test_sketches_have_captions():
+    a = read("admin.html")
+    assert "CSI replay: 1 person" in a and "CSI replay: no person" in a

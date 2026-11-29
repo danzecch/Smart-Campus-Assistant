@@ -109,3 +109,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-29 asked: replace scenario buttons with room sketches. AI drew two inline SVG buttons (room with a person, empty room) in admin.html + test. Human checked: look at /admin.
 - 2026-11-29 asked: make the room sketches prettier. AI redrew both SVGs (desk, laptop, chairs, door, person on a chair) in admin.html. Human checked: look at /admin.
 - 2026-11-29 asked: sketches as side view (person at a PC / empty desk and chair). AI redrew both SVGs in admin.html. Human checked: look at /admin.
+- 2026-11-29 asked: captions under the sketches. AI added "CSI replay: 1 person" / "CSI replay: no person" under the two buttons + test. Human checked: look at /admin.
