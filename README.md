@@ -1,4 +1,4 @@
-# Alive or Left Behind
+# Smart Campus
 
 Smart Campus Room Assistant (Infineon challenge, AAU AI Hackathon "Campus Compile", 27 to 29 Nov 2026).
 
@@ -50,7 +50,7 @@ flowchart LR
 | `lanes/software/visual_sim/` | **Wi-Fi sensing simulator**: one HTML file (no install), a 3D room with a door and our device. Add or remove people and watch the waves bounce and change. Illustration, not real data. |
 | `lanes/demo/`, `lanes/hardware/`, `lanes/pitch/` | Team lanes: demo site, hardware notes, pitch |
 | `docs/` | Working log (`ai-log.md`), requests between team members, reflection report |
-| `SPEC.md`, `PITCH.md`, `PLAYBOOK.md`, `CLAUDE.md` | Challenge spec, pitch notes and the team's working rules |
+| `SPEC.md`, `PITCH.md` | Challenge spec and pitch notes |
 
 **What the kiosk is.** A small Python server (port 8080) that: takes the room photo and runs the detector, watches the campus site for released bookings, waits for the "released" mail before asking for the photo, serves the guard page (`/guard`) and the student lost items pages, and serves the bridge and pop-up scripts.
 
