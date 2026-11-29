@@ -24,3 +24,8 @@ def test_scenario_buttons_are_room_sketches_not_text():
 def test_sketches_have_captions():
     a = read("admin.html")
     assert "CSI replay: 1 person" in a and "CSI replay: no person" in a
+
+
+def test_sketches_show_wifi_waves_and_a_reflection_only_with_a_person():
+    a = read("admin.html")
+    assert a.count('class="wifi"') == 2 and a.count('class="reflect"') == 1
