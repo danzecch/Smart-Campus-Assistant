@@ -29,3 +29,16 @@ def test_sketches_have_captions():
 def test_sketches_show_wifi_waves_and_a_reflection_only_with_a_person():
     a = read("admin.html")
     assert a.count('class="wifi"') == 2 and a.count('class="reflect"') == 1
+
+
+def test_waves_are_animated():
+    a = read("admin.html")
+    assert "@keyframes" in a and ".wifi path" in a and ".reflect path" in a
+
+
+def test_right_column_shows_only_the_last_three_changes():
+    a = read("admin.html")
+    for k in ("lbk", "lmail", "llost"):
+        assert f'id="{k}"' in a
+    assert a.count(".slice(0, 3)") >= 3
+    assert 'id="allData"' in a and "display:none" in a.split('id="allData"')[1][:60]   # the long tables are hidden unless asked for

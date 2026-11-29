@@ -111,3 +111,4 @@ Format: `YYYY-MM-DD HH:MM | lane | asked | AI did | human checked`
 - 2026-11-29 asked: sketches as side view (person at a PC / empty desk and chair). AI redrew both SVGs in admin.html. Human checked: look at /admin.
 - 2026-11-29 asked: captions under the sketches. AI added "CSI replay: 1 person" / "CSI replay: no person" under the two buttons + test. Human checked: look at /admin.
 - 2026-11-29 asked: wifi waves in the sketches. AI added a router with wave arcs (empty: waves cross the room; person: waves stop and yellow reflections) in admin.html + test. Human checked: look at /admin.
+- 2026-11-29 asked: animate wifi waves, right column shows only last 3 changes so the page does not grow. AI added pulse animation, a "Latest changes" card (3 bookings, 3 emails, 3 lost items) and hid the long tables behind "show all" in admin.html + tests. Human checked: look at /admin.
