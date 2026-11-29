@@ -287,10 +287,10 @@ def admin_overview(_: bool = Depends(admin_ok)):
     }
 
 
-SCEN_NAMES = {"occupied_a": "CSI recording: 1 person, magnitude (10-min session)",
-              "occupied_b": "CSI recording: 1 person, magnitude (3-min session)",
-              "empty_a": "CSI recording: empty room, magnitude (10-min session)",
-              "empty_b": "CSI recording: empty room, magnitude (3-min session)"}
+SCEN_NAMES = {"occupied_a": "1 person (10-min session)",
+              "occupied_b": "1 person (3-min session)",
+              "empty_a": "Empty room (10-min session)",
+              "empty_b": "Empty room (3-min session)"}
 
 
 @app.post("/api/admin/scenario")
@@ -300,7 +300,7 @@ async def admin_scenario(request: Request, _: bool = Depends(admin_ok)):
         raise HTTPException(400, f"use one of {list(replay)}")
     with rlock:
         rstate["scenario"] = name
-    db.log_event((logic.board_room() or {}).get("id"), "scenario", f"CSI replay: {SCEN_NAMES.get(name, name)}")
+    db.log_event((logic.board_room() or {}).get("id"), "scenario", f"Scenario: {SCEN_NAMES.get(name, name)}")
     return {"ok": True}
 
 
