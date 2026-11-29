@@ -15,6 +15,7 @@ def test_admin_has_no_test_email_or_explainers():
         assert gone not in a, gone
 
 
-def test_scenario_buttons_are_short():
+def test_scenario_buttons_are_room_sketches_not_text():
     a = read("admin.html")
-    assert "1 person</button>" in a and "Empty room</button>" in a
+    assert a.count('class="roomsketch"') == 2 and 'aria-label="1 person"' in a and 'aria-label="Empty room"' in a
+    assert 'class="person"' in a and a.count('class="person"') == 1   # only the occupied sketch has a person
