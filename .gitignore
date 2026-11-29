@@ -18,3 +18,5 @@ cleaned_data/
 *.pth
 lanes/software/kiosk_data/
 csi_ml/velxio_test/parity_results.json
+# submission zip built for Moodle (not part of the source)
+*-source.zip
