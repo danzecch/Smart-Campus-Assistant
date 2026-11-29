@@ -197,7 +197,7 @@ function drawDoorAndDevice(t) {
 }
 const SHOW = 7, SHOW_LEN = 20, SHOW_B = 2;
 function drawWaves(t) {
-  const C = 1.8, S = 9, L = 1.3, lw = Math.max(2, 0.07 * proj(DEVX, 0, DEVZ).s);
+  const C = 1.8, S = 9, L = 2.6, AMP = 0.16, LAMBDA = 0.65, lw = Math.max(1.6, 0.045 * proj(DEVX, 0, DEVZ).s);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   const angles = []; for (let i = 0; i < SHOW; i++) angles.push(Math.PI * (0.1 + 0.8 * i / (SHOW - 1)));
   for (const p of people) for (const e of [-0.05, 0.05]) angles.push(Math.atan2(p.z - DEVZ, p.x - DEVX) + e);   // a few rays aimed at each person
@@ -206,14 +206,15 @@ function drawWaves(t) {
     // faint path of the ray
     ctx.lineWidth = 1;
     for (const g of segs) { const p0 = proj(g.x0, 0.03, g.z0), p1 = proj(g.x1, 0.03, g.z1); ctx.strokeStyle = g.touched ? `rgba(${PAL.echo},.28)` : `rgba(${PAL.wave},.05)`; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); }
-    // moving pulses along the ray
-    const total = segs[segs.length - 1].s1;
+    // moving wave packets along the ray: a sine wave across the direction of travel
+    const total = segs[segs.length - 1].s1, N = 36;
     for (let s0 = (t * C) % S; s0 < total; s0 += S) {
       let prev = null;
-      for (let k = 0; k <= 6; k++) {
-        const pt = pointAt(segs, Math.min(total - 1e-6, s0 + L * k / 6)); if (!pt) break;
-        const q = proj(pt.x, 0.03, pt.z);
-        if (prev) { ctx.strokeStyle = `rgba(${pt.touched ? PAL.echo : PAL.wave},${Math.max(0.2, 1 - s0 / 22)})`; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+      for (let k = 0; k <= N; k++) {
+        const sk = Math.min(total - 1e-3, s0 + L * k / N), pt = pointAt(segs, sk), nx = pointAt(segs, Math.min(total - 1e-4, sk + 0.02)); if (!pt || !nx) break;
+        const dx = nx.x - pt.x, dz = nx.z - pt.z, dl = Math.hypot(dx, dz) || 1, off = AMP * Math.sin(k / N * Math.PI) * Math.sin(2 * Math.PI * (sk - t * C) / LAMBDA);
+        const q = proj(pt.x - dz / dl * off, 0.03, pt.z + dx / dl * off);
+        if (prev) { ctx.strokeStyle = `rgba(${pt.touched ? PAL.echo : PAL.wave},${Math.max(0.25, 1 - s0 / 22)})`; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
         prev = q;
       }
     }
