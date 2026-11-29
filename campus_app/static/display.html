@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Door Display</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body { height: 100vh; overflow: hidden; }
+  .door { height: 100vh; display: grid; grid-template-columns: 1.6fr 1fr; }
+  .left { padding: 36px 40px; display: flex; flex-direction: column; gap: 18px; color: #fff; transition: background .4s; }
+  .left.free { background: #1f8a4c; } .left.booked { background: #b3261e; }
+  .left.ghost { background: #c27c00; } .left.walkin { background: #5b42ad; }
+  .rname { font-size: clamp(34px, 6vw, 64px); font-weight: 800; letter-spacing: .5px; line-height: 1; }
+  .rmeta { opacity: .85; font-size: 18px; }
+  .state { font-size: clamp(40px, 7.5vw, 86px); font-weight: 800; line-height: 1; margin-top: auto; }
+  .sub { font-size: clamp(18px, 2.4vw, 26px); opacity: .95; }
+  .sensor { display: inline-flex; gap: 10px; align-items: center; background: rgba(0,0,0,.18); padding: 8px 14px;
+    border-radius: 999px; font-size: 16px; align-self: flex-start; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  .dot.live { animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .bar { height: 10px; background: rgba(255,255,255,.25); border-radius: 6px; overflow: hidden; max-width: 420px; }
+  .bar > div { height: 100%; background: #fff; transition: width .5s; }
+  .right { background: var(--card); padding: 30px 28px; display: flex; flex-direction: column; gap: 14px; border-left: 1px solid var(--line); }
+  .clock { font-size: 40px; font-weight: 700; }
+  .list .it { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
+  .list .it .t { font-weight: 700; min-width: 108px; }
+  .qrbox { margin-top: auto; text-align: center; }
+  .qrbox img { width: min(220px, 60%); background: #fff; padding: 8px; border-radius: 12px; }
+  .qrbox .h { font-weight: 700; font-size: 18px; margin-top: 6px; }
+  @media (max-width: 760px) { body { overflow: auto; height: auto; } .door { grid-template-columns: 1fr; height: auto; } }
+</style>
+</head><body>
+<div class="door">
+  <section class="left free" id="left">
+    <div><div class="rname" id="rname">…</div><div class="rmeta" id="rmeta"></div></div>
+    <div class="state" id="state"></div>
+    <div class="sub" id="sub"></div>
+    <div id="ghostbar" style="display:none"><div class="sub" style="font-size:18px;margin-bottom:6px" id="ghosttxt"></div>
+      <div class="bar"><div id="ghostfill" style="width:0"></div></div>
+      <button class="stillbtn" id="still">🙋 <span data-i18n>I'm still here</span></button></div>
+    <div class="sub" id="held" style="display:none;font-size:18px"></div>
+    <div class="sensor" id="sensor"><span class="dot"></span><span id="sensortxt">Sensor</span></div>
+  </section>
+  <aside class="right">
+    <div class="clock" id="clock"></div>
+    <div class="muted" id="date"></div>
+    <h3 style="margin-top:8px" data-i18n>Today in this room</h3>
+    <div class="list" id="list"></div>
+    <div class="qrbox"><img id="qr" alt="QR code to book this room"><div class="h" data-i18n>Scan to book this room</div>
+      <div class="muted small"><span data-i18n>or go to</span> <span id="url"></span></div></div>
+  </aside>
+</div>
+<div class="banner" id="banner"><div class="inner">👻 <span data-i18n>Room freed</span>
+  <small id="bannerTxt"></small></div></div>
+<script src="/static/common.js"></script>
+<script>
+const roomId = location.pathname.split("/").pop();
+const TXT = {free: "FREE", booked: "BOOKED", ghost: "BOOKED – EMPTY", walkin: "IN USE"};
+let shownRelease = null, firstLoad = true;
+applyI18n();
+$("#qr").src = `/api/qr/${roomId}.svg`;
+
+function tick() {
+  const n = new Date();
+  $("#clock").textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  $("#date").textContent = n.toLocaleDateString(LANG === "de" ? "de-AT" : undefined, {weekday: "long", day: "numeric", month: "long"});
+}
+
+async function load() {
+  let s; try { s = await api(`/api/rooms/${roomId}`); } catch (e) { $("#rname").textContent = "Unknown room"; return; }
+  const r = s.room, cur = s.current, sen = s.sensor;
+  document.title = `${r.name} – Door Display`;
+  $("#rname").textContent = r.name;
+  $("#rmeta").textContent = `${r.location} · max. ${r.capacity} ${t("people")}`;
+  $("#left").className = `left ${s.state}`;
+  $("#state").textContent = t(TXT[s.state]);
+  $("#sub").innerHTML = cur ? `${esc(cur.title)}<br>${hm(cur.start)}–${hm(cur.end)} · ${esc(cur.name)}`
+    : s.state === "walkin" ? t("Someone is here without a booking")
+    : s.free_until ? `${t("Free until")} ${hm(s.free_until)}` : t("Free for the rest of the day");
+  if (s.state === "ghost") {
+    $("#ghostbar").style.display = "";
+    const N = RULES.windows_to_release || 5, W = RULES.window_s || 2;
+    const left = Math.max(0, (N - sen.empty_windows) * W);
+    $("#ghosttxt").textContent = `${t("Nobody detected")} · ${t("released in")} ~${left} s ${t("if nobody comes")}`;
+    $("#ghostfill").style.width = `${Math.min(100, sen.empty_windows / N * 100)}%`;
+  } else $("#ghostbar").style.display = "none";
+  $("#held").style.display = s.hold_until && cur ? "" : "none";
+  if (s.hold_until) $("#held").textContent = `🙋 ${t("Thanks! Booking kept for 10 minutes.")} (${t("until")} ${s.hold_until.slice(11, 16)})`;
+  // big "room freed" moment, once per release (not for old releases on page load)
+  const rr = s.recent_release;
+  if (rr && rr.id !== shownRelease) {
+    if (!firstLoad) {
+      $("#bannerTxt").textContent = `${t("Nobody was here, so the booking was released. Book it now!")} – ${rr.title}`;
+      $("#banner").classList.add("show"); window.bannersShown = (window.bannersShown || 0) + 1;
+      setTimeout(() => $("#banner").classList.remove("show"), 12000);
+    }
+    shownRelease = rr.id;
+  }
+  firstLoad = false;
+  if (!sen.present) { $("#sensor").style.display = "none"; }
+  else {
+    $("#sensor").style.display = "";
+    $("#sensor .dot").classList.toggle("live", sen.online);
+    $("#sensortxt").textContent = t(!sen.online ? "Wi-Fi sensor offline" :
+      sen.occupied === 1 ? "Wi-Fi sensor: presence detected" : sen.occupied === 0 ? "Wi-Fi sensor: nobody detected" : "Wi-Fi sensor: deciding…");
+  }
+  const bks = await api(`/api/bookings?date=${isoDate(new Date())}&room=${roomId}`);
+  const now = isoMin(new Date());
+  const rows = bks.filter(b => b.end > now || b.status === "released");
+  $("#list").innerHTML = rows.length ? rows.map(b => `<div class="it" style="${b.status === "released" ? "opacity:.5;text-decoration:line-through" : ""}">
+      <span class="t">${hm(b.start)}–${hm(b.end)}</span><span>${esc(b.title)}${b.status === "released" ? ` (👻 ${t("released")} ${hm(b.released_at)})` : ""}</span></div>`).join("")
+    : `<div class="muted">${t("No more bookings today.")}</div>`;
+  $("#url").textContent = `${BASE.replace(/^https?:\/\//, "")}/book/${roomId}`;
+}
+let BASE = location.origin;
+$("#still").onclick = async () => { await api(`/api/rooms/${roomId}/still-here`, {method: "POST"}); load(); };
+$("#banner").onclick = () => $("#banner").classList.remove("show");
+tick(); setInterval(tick, 5000);
+api("/api/now").then(d => { RULES = d.rules; BASE = d.base_url; }).finally(load);
+setInterval(load, 3000);
+</script>
+</body></html>

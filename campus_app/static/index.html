@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Room Booking</title>
+<link rel="stylesheet" href="/static/style.css">
+</head><body>
+<main>
+  <div class="card pad row">
+    <div><h2 style="margin:0" data-i18n>Rooms on campus</h2>
+      <div class="muted small" data-i18n>Live status from the room sensors · click a free slot to book · scan the QR code at the door to book on the spot</div></div>
+    <span class="spacer"></span><a class="btn primary" href="/map">🗺 <span data-i18n>Floor map</span></a>
+  </div>
+
+  <div id="rooms"></div>
+
+  <div class="calhead">
+    <h2 id="calTitle">Today</h2>
+    <button class="btn sm" id="prev">‹</button><button class="btn sm" id="today" data-i18n>Today</button><button class="btn sm" id="next">›</button>
+    <input type="date" id="pick" style="width:auto">
+    <span class="spacer"></span>
+    <div class="row"><button class="btn sm on" id="vDay" data-i18n>Day</button><button class="btn sm" id="vWeek" data-i18n>Week</button>
+      <select id="weekRoom" style="width:auto;display:none"></select></div>
+    <button class="btn primary sm" id="newBk" data-i18n>New booking</button>
+  </div>
+  <div class="card calwrap"><div class="cal" id="cal"></div></div>
+  <div class="legend"><span class="lb" data-i18n>Booking</span><span class="lq" data-i18n>Booked on the spot (QR)</span>
+    <span class="lr" data-i18n>Released: booked but nobody came (ghost booking)</span></div>
+</main>
+<script src="/static/common.js"></script>
+<script>
+header("/");
+let ROOMS = [], STATUS = {}, day = new Date(), view = "day", weekRoom = null;
+day.setHours(0, 0, 0, 0);
+
+async function loadRooms() {
+  const st = await api("/api/rooms");
+  ROOMS = st.map(s => s.room); STATUS = Object.fromEntries(st.map(s => [s.room.id, s]));
+  const areas = [...new Set(ROOMS.map(r => r.area))];
+  $("#rooms").innerHTML = areas.map(a => `<div class="area">${esc(t(a))}</div><div class="rooms">${
+    st.filter(s => s.room.area === a).map(s => {
+      const r = s.room, cur = s.current;
+      const info = cur ? `${esc(cur.title)} · ${t("until")} ${hm(cur.end)}` :
+                   s.free_until ? `${t("Free until")} ${hm(s.free_until)}` : t("Free for the rest of the day");
+      return `<div class="card room"><div class="row"><span class="name">${esc(r.name)}</span><span class="spacer"></span>${pill(s)}</div>
+        <div class="meta">${esc(r.location)} · max. ${r.capacity} ${t("people")} ${r.sensor ? '<span class="sensor-tag">Wi-Fi sensor</span>' : ""}</div>
+        <div class="meta">${info}</div>
+        <div class="actions"><button class="btn sm" onclick="bookNow('${r.id}')">${t("Book")}</button>
+          <a class="btn sm" href="/display/${r.id}" target="_blank">${t("Door display")}</a></div></div>`;
+    }).join("")}</div>`).join("");
+  if (!$("#weekRoom").options.length) {
+    $("#weekRoom").innerHTML = ROOMS.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
+    weekRoom = "z-1-09"; $("#weekRoom").value = weekRoom;
+  }
+}
+
+function slotStartNow() { const n = new Date(); n.setSeconds(0, 0); n.setMinutes(n.getMinutes() < 30 ? 0 : 30); return n; }
+function bookNow(roomId) { openBooking(ROOMS, roomId, isoMin(slotStartNow()), refresh); }
+
+async function loadCal() {
+  const cols = [];
+  if (view === "day") {
+    const bks = await api(`/api/bookings?date=${isoDate(day)}`);
+    ROOMS.forEach(r => cols.push({key: r.id, title: r.name, roomId: r.id, date: new Date(day),
+      bookings: bks.filter(b => b.room_id === r.id)}));
+    const today = isoDate(new Date()) === isoDate(day);
+    $("#calTitle").textContent = (today ? t("Today") + ", " : "") + day.toLocaleDateString(LANG === "de" ? "de-AT" : undefined, {weekday: "long", day: "numeric", month: "long", year: "numeric"});
+  } else {
+    const end = new Date(day); end.setDate(end.getDate() + 7);
+    const bks = await api(`/api/bookings?room=${weekRoom}&start=${isoDate(day)}T00:00&end=${isoDate(end)}T00:00`);
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(day); d.setDate(d.getDate() + i);
+      cols.push({key: isoDate(d), title: d.toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "numeric"}),
+        roomId: weekRoom, date: d, bookings: bks.filter(b => {          // overlaps this day (incl. past midnight)
+          const nx = new Date(d); nx.setDate(nx.getDate() + 1);
+          return b.start < `${isoDate(nx)}T00:00` && b.end > `${isoDate(d)}T00:00`; })});
+    }
+    $("#calTitle").textContent = `${ROOMS.find(r => r.id === weekRoom).name} · week from ${day.toLocaleDateString()}`;
+  }
+  renderCal(cols);
+}
+
+function renderCal(cols) {
+  const open = RULES.open, nrows = (RULES.close - open) * 2, now = new Date();
+  const cal = $("#cal");
+  cal.style.gridTemplateColumns = `60px repeat(${cols.length}, minmax(${view === "day" ? 110 : 120}px, 1fr))`;
+  cal.style.gridTemplateRows = `auto repeat(${nrows}, 26px)`;
+  let h = `<div class="hcell" style="grid-column:1;grid-row:1;border-left:0">Time</div>`;
+  cols.forEach((c, ci) => h += `<div class="hcell" style="grid-column:${ci + 2};grid-row:1">${esc(c.title)}</div>`);
+  for (let i = 0; i < nrows; i++) {
+    const hh = open + Math.floor(i / 2), mm = i % 2 ? 30 : 0;
+    h += `<div class="tcell" style="grid-column:1;grid-row:${i + 2}">${mm ? "" : pad(hh) + ":00"}</div>`;
+    cols.forEach((c, ci) => {
+      const t = new Date(c.date); t.setHours(hh, mm, 0, 0);
+      const past = new Date(t.getTime() + 30 * 60000) <= now;
+      h += `<div class="slot ${mm ? "half" : ""} ${past ? "past" : ""}" style="grid-column:${ci + 2};grid-row:${i + 2}"
+        ${past ? "" : `onclick="openBooking(ROOMS,'${c.roomId}','${isoMin(t)}',refresh)"`} title="${esc(c.title)} ${pad(hh)}:${pad(mm)}"></div>`;
+    });
+  }
+  cols.forEach((c, ci) => c.bookings.forEach(b => {
+    const s = parseLocal(b.start), e = parseLocal(b.end);
+    const dayStart = new Date(c.date); dayStart.setHours(open, 0, 0, 0);
+    const r0 = Math.max(0, Math.floor((s - dayStart) / 1800000));
+    let r1 = Math.min(nrows, Math.ceil((e - dayStart) / 1800000));
+    if (r1 <= r0) r1 = Math.min(nrows, r0 + 1);           // always at least one row high
+    const cls = b.status === "released" ? "released" : (b.source === "qr" ? "qr" : "");
+    const rel = b.status === "released" ? ` · released ${hm(b.released_at)} (nobody there)` : "";
+    const tip = `${b.title} · ${hm(b.start)}–${hm(b.end)} · ${b.name}${rel}`;
+    h += `<div class="bk ${cls}" style="grid-column:${ci + 2};grid-row:${r0 + 2}/span ${r1 - r0}" title="${esc(tip)}">
+      <b>${esc(b.title)}</b>${hm(b.start)}–${hm(b.end)}${b.status === "released" ? `<span class="relnote">👻 freed ${hm(b.released_at)}</span>` : ""}</div>`;
+  }));
+  cal.innerHTML = h;
+  // current-time line
+  const todayCol = cols.findIndex(c => isoDate(c.date) === isoDate(now));
+  const mins = (now.getHours() - open) * 60 + now.getMinutes();
+  if (todayCol >= 0 && mins >= 0 && mins < nrows * 30) {
+    const first = cal.querySelector(".slot");
+    const line = document.createElement("div");
+    line.className = "nowline";
+    line.style.cssText = `grid-column:${view === "day" ? `2/${cols.length + 2}` : todayCol + 2};grid-row:2;margin-top:${mins / 30 * 26}px;height:2px;align-self:start`;
+    cal.appendChild(line);
+  }
+}
+
+let scrolledToNow = false;
+async function refresh() {
+  await loadRooms(); await loadCal();
+  if (!scrolledToNow) {                    // first load: show the current time, not 00:00
+    scrolledToNow = true;
+    const line = $(".cal .nowline"), wrap = $(".calwrap");
+    if (line) wrap.scrollTop = Math.max(0, line.offsetTop - 120);
+  }
+}
+$("#prev").onclick = () => { day.setDate(day.getDate() - (view === "week" ? 7 : 1)); $("#pick").value = isoDate(day); loadCal(); };
+$("#next").onclick = () => { day.setDate(day.getDate() + (view === "week" ? 7 : 1)); $("#pick").value = isoDate(day); loadCal(); };
+$("#today").onclick = () => { day = new Date(); day.setHours(0, 0, 0, 0); $("#pick").value = isoDate(day); loadCal(); };
+$("#pick").onchange = () => { day = parseLocal($("#pick").value + "T00:00"); loadCal(); };
+$("#vDay").onclick = () => { view = "day"; $("#vDay").classList.add("on"); $("#vWeek").classList.remove("on"); $("#weekRoom").style.display = "none"; loadCal(); };
+$("#vWeek").onclick = () => { view = "week"; $("#vWeek").classList.add("on"); $("#vDay").classList.remove("on"); $("#weekRoom").style.display = ""; loadCal(); };
+$("#weekRoom").onchange = () => { weekRoom = $("#weekRoom").value; loadCal(); };
+$("#newBk").onclick = () => bookNow(view === "week" ? weekRoom : ROOMS[0].id);
+$("#pick").value = isoDate(day);
+refresh(); startToasts();
+setInterval(loadRooms, 4000);
+setInterval(loadCal, 30000);
+</script>
+</body></html>

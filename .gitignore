@@ -7,3 +7,14 @@ __pycache__/
 .DS_Store
 *.log
 docs/autopilot/.fake-count
+# campus_app / csi_ml (imported part)
+venv/
+campus_app/data/
+*.db
+*.sqlite3
+uploads/
+cleaned_data/
+*.pt
+*.pth
+lanes/software/kiosk_data/
+csi_ml/velxio_test/parity_results.json
